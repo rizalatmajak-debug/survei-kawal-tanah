@@ -398,7 +398,7 @@ function isianKurang_(s) {
     'Penguasaan tanah sekarang', 'Kondisi surat tanah', 'PBB', 'Paket kasus ini'];
   if (s['Paket kasus ini'] === 'Cek Cepat') wajib = wajib.concat(['Kesimpulan Cek Cepat', 'Alasan kesimpulan (Cek Cepat)']);
   else wajib = wajib.concat(['Riwayat tanah', 'Keterangan kepala desa', 'Kawasan hutan', 'Tanah adat atau marga',
-    'Ahli waris dan suami/istri penjual', 'Kesimpulan Uji Tuntas', 'Alasan kesimpulan (Uji Tuntas)']);
+    'Ahli waris dan suami/istri penjual', 'Perkara di pengadilan', 'Kesimpulan Uji Tuntas', 'Alasan kesimpulan (Uji Tuntas)']);
   if (s['Kesimpulan Uji Tuntas'] === 'Aman dengan syarat' && s['Paket kasus ini'] !== 'Cek Cepat') wajib.push('Syarat sebelum membeli');
   var kurang = wajib.filter(function (k) { return !String(s[k] || '').trim(); });
   if (PILIHAN['Paket kasus ini'].indexOf(s['Paket kasus ini']) < 0 && kurang.indexOf('Paket kasus ini') < 0) kurang.push('Paket kasus ini');

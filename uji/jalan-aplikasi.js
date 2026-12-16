@@ -96,7 +96,7 @@ ok(!ctx.apiDaftarKasus(PIN).some(k => k.nomor === no1), 'kasus selesai hilang da
 // --- Kawal lewat aplikasi ---
 const s2 = Object.assign(JSON.parse(JSON.stringify(s)), { 'Paket kasus ini': 'Kawal', PBB: 'Atas nama penjual dan lunas',
   'Riwayat tanah': 'Warisan 1990', 'Keterangan kepala desa': 'Tidak ada sengketa', 'Kawasan hutan': 'Di luar kawasan hutan',
-  'Tanah adat atau marga': 'Bukan tanah adat/marga', 'Ahli waris dan suami/istri penjual': 'Tidak berlaku',
+  'Tanah adat atau marga': 'Bukan tanah adat/marga', 'Ahli waris dan suami/istri penjual': 'Tidak berlaku', 'Perkara di pengadilan': 'Tidak ditemukan perkara',
   'Kesimpulan Uji Tuntas': 'Aman dengan syarat', 'Alasan kesimpulan (Uji Tuntas)': 'Layak.', 'Urutan foto': [] });
 delete s2['Kesimpulan Cek Cepat'];
 ok(lempar(() => ctx.apiKirimSurvei(PIN, no2, JSON.parse(JSON.stringify(s2)), 'k2'), /Syarat sebelum membeli/), '"Aman dengan syarat" wajib ada syarat');

@@ -1,7 +1,7 @@
 // Service worker: menyimpan tampilan aplikasi di HP supaya tetap bisa dibuka tanpa sinyal.
 // Data kasus TIDAK disimpan di sini (tetap lewat server Apps Script, dengan cadangan di localStorage).
 // Naikkan VERSI setiap kali index.html diubah agar HP mengambil versi baru.
-const VERSI = 'kt-survei-v2';
+const VERSI = 'kt-survei-v3';
 const INTI = ['./', './index.html', './manifest.json', './ikon-192.png', './ikon-512.png'];
 
 self.addEventListener('install', e => {

@@ -207,6 +207,22 @@ const LOGO = (w, gelap) => `<svg width="${w}" height="${w}" viewBox="0 0 200 200
 const SUDUT = ['Utara', 'Timur laut', 'Timur', 'Tenggara', 'Selatan', 'Barat daya', 'Barat', 'Barat laut'];
 const LABEL_LOKASI = ['Jalan masuk', 'Kondisi tanah', 'Bangunan atau tanaman', 'Batas dengan tetangga', 'Lainnya'];
 const LABEL_DOK = ['Sertipikat atau surat tanah', 'Bukti PBB', 'KTP penjual', 'Surat riwayat', 'Lainnya'];
+// Khusus Uji Tuntas dan Kawal
+const SISI_BATAS = ['Utara', 'Timur', 'Selatan', 'Barat'];
+const SIKAP_BATAS = ['Setuju', 'Keberatan', 'Belum ditanya'];
+const DOK_UJI = ['Sertipikat atau surat tanah asli', 'KTP dan KK penjual', 'KTP suami/istri penjual', 'Surat persetujuan suami/istri',
+  'Surat keterangan waris dan persetujuan ahli waris', 'SPPT PBB tahun ini', 'Bukti lunas PBB 5 tahun terakhir', 'Surat keterangan desa (riwayat/tidak sengketa)'];
+const STATUS_DOK = ['Ada', 'Belum ada', 'Tidak berlaku'];
+/** Riwayat per baris -> teks ringkas (sama dengan ringkasRiwayat_ di server). */
+function ringkasRiwayat(rows) {
+  return (rows || []).filter(r => String(r.peristiwa || '').trim())
+    .map(r => [String(r.tahun || '').trim(), String(r.peristiwa).trim(), r.bukti && String(r.bukti).trim() ? '(' + String(r.bukti).trim() + ')' : ''].filter(Boolean).join(' ')).join('\n');
+}
+function lengkapiUji(j) {
+  if (!Array.isArray(j['Batas per sisi']) || !j['Batas per sisi'].length) j['Batas per sisi'] = SISI_BATAS.map(x => ({ sisi: x, dengan: '', hadir: '', sikap: '' }));
+  if (!Array.isArray(j['Dokumen diperiksa']) || !j['Dokumen diperiksa'].length) j['Dokumen diperiksa'] = DOK_UJI.map(x => ({ dok: x, status: '', catatan: '' }));
+  if (!Array.isArray(j['Riwayat (urutan)']) || !j['Riwayat (urutan)'].length) j['Riwayat (urutan)'] = [{ tahun: '', peristiwa: '', bukti: '' }];
+}
 const MAKS_FOTO_LAPORAN = 8;
 
 const S = {
@@ -431,6 +447,8 @@ function isian() {
   const d = S.draf, j = Object.assign({}, d.jawab);
   j['Paket kasus ini'] = d.paket;
   j['Patok batas'] = kesimpulanPatok(d.titik);
+  if (d.paket === 'Cek Cepat') ['Batas per sisi', 'Dokumen diperiksa', 'Riwayat (urutan)'].forEach(x => delete j[x]);
+  else if (!String(j['Riwayat tanah'] || '').trim()) j['Riwayat tanah'] = ringkasRiwayat(j['Riwayat (urutan)']);
   j['Titik patok'] = d.titik.map(t => ({ sudut: t.sudut, status: t.status, lat: t.lat, lng: t.lng, akurasi: t.akurasi, catatan: t.catatan || '' }));
   return j;
 }
@@ -447,6 +465,7 @@ function periksaIsian(s) {
     if (k === 'Aman' && s['Kawasan hutan'] === 'Di dalam kawasan hutan') m.push('Tanah di dalam kawasan hutan, tetapi kesimpulan "Aman"');
     if (k === 'Aman' && /belum ada persetujuan/.test(s['Tanah adat atau marga'] || '')) m.push('Tanah adat/marga belum disetujui, tetapi kesimpulan "Aman"');
     if (k === 'Aman' && s['Keterangan kepala desa'] === 'Ada catatan sengketa') m.push('Ada catatan sengketa dari desa, tetapi kesimpulan "Aman"');
+    if (k === 'Aman' && /^Ada perkara/.test(s['Perkara di pengadilan'] || '')) m.push('Ada perkara di pengadilan, tetapi kesimpulan "Aman"');
   }
   return m;
 }
@@ -471,7 +490,7 @@ function daftarWajib(s) {
   if (s['Paket kasus ini'] === 'Cek Cepat') w.push(['Kesimpulan Cek Cepat', 'simpul'], ['Alasan kesimpulan (Cek Cepat)', 'simpul']);
   else if (s['Paket kasus ini']) {
     w.push(['Riwayat tanah', 'riwayat'], ['Keterangan kepala desa', 'riwayat'], ['Kawasan hutan', 'riwayat'], ['Tanah adat atau marga', 'riwayat'],
-      ['Ahli waris dan suami/istri penjual', 'riwayat'], ['Kesimpulan Uji Tuntas', 'simpul'], ['Alasan kesimpulan (Uji Tuntas)', 'simpul']);
+      ['Ahli waris dan suami/istri penjual', 'riwayat'], ['Perkara di pengadilan', 'riwayat'], ['Kesimpulan Uji Tuntas', 'simpul'], ['Alasan kesimpulan (Uji Tuntas)', 'simpul']);
     if (s['Kesimpulan Uji Tuntas'] === 'Aman dengan syarat') w.push(['Syarat sebelum membeli', 'simpul']);
   }
   return w.map(([k, bag]) => ({ k, bag, ok: !!String(s[k] || '').trim() }));
@@ -693,6 +712,7 @@ function tanya(k, isi, wajib, ket) {
 
 function htmlSurvei(k, d, s) {
   const P = S.meta.pilihan, j = d.jawab, cc = d.paket === 'Cek Cepat', ut = d.paket === 'Uji Tuntas' || d.paket === 'Kawal';
+  if (ut) lengkapiUji(j);
   const wajib = daftarWajib(s), okBag = b => wajib.filter(w => w.bag === b).every(w => w.ok);
   const ps = kesimpulanPatok(d.titik), luas = luasGps(d.titik);
   const klaim = Number(String(k['Luas (m2)'] || '').replace(/[^0-9,]/g, '').replace(',', '.'));
@@ -734,6 +754,13 @@ function htmlSurvei(k, d, s) {
       ${selisih > 0.25 ? `<div class="catat">Luas GPS berbeda ${Math.round(selisih * 100)}% dari keterangan penjual. GPS HP bisa meleset beberapa meter; kalau selisih tetap besar, pertimbangkan pengukuran ulang.</div>` : ''}</div>
     ${tanya('Batas dibanding keterangan penjual', opsi('Batas dibanding keterangan penjual', P['Batas dibanding keterangan penjual'], j['Batas dibanding keterangan penjual']), 1)}
     ${tanya('Pengakuan tetangga batas', opsi('Pengakuan tetangga batas', P['Pengakuan tetangga batas'], j['Pengakuan tetangga batas']), 1)}
+    ${ut ? `<div class="tanya"><div class="judul">Pengakuan batas per sisi<small>Uji Tuntas: siapa pemilik tanah sebelah dan sikapnya</small></div>
+      ${j['Batas per sisi'].map((b, i) => `<div class="patok">
+        <div class="kep"><b style="flex:1">${esc(b.sisi)}</b></div>
+        <input class="isi" style="margin-top:6px" placeholder="Berbatasan dengan (contoh: kebun Bpk. C., jalan desa)" data-baris="Batas per sisi|${i}|dengan" value="${esc(b.dengan || '')}">
+        <input class="isi" style="margin-top:6px" placeholder="Yang hadir (contoh: yang bersangkutan, kepala desa)" data-baris="Batas per sisi|${i}|hadir" value="${esc(b.hadir || '')}">
+        <div class="pilih tiga" data-baris-opsi="Batas per sisi|${i}|sikap">${SIKAP_BATAS.map(x => `<button class="opsi ${b.sikap === x ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>
+      </div>`).join('')}</div>` : ''}
     ${tanya('Penguasaan tanah sekarang', opsi('Penguasaan tanah sekarang', P['Penguasaan tanah sekarang'], j['Penguasaan tanah sekarang']), 1)}
     <div class="tanya"><div class="judul">Foto lokasi<small>jalan, kondisi tanah, bangunan</small></div>
       <div class="pilih baris">${LABEL_LOKASI.map(x => `<button class="opsi" data-foto-lokasi="${esc(x)}">📷 ${esc(x)}</button>`).join('')}</div>
@@ -742,11 +769,18 @@ function htmlSurvei(k, d, s) {
       <p class="kecilket">${MAKS_FOTO_LAPORAN} foto pertama masuk laporan: foto patok dulu, lalu foto lokasi.</p></div>
     ${tanya('Tanggal survei', `<input class="isi" type="date" data-teks="Tanggal survei" value="${esc(j['Tanggal survei'] || '')}">`, 1)}
     ${tanya('Hadir saat survei', `<input class="isi" data-teks="Hadir saat survei" placeholder="Contoh: penjual, klien lewat video call, tetangga sebelah utara" value="${esc(j['Hadir saat survei'] || '')}">`)}
+    ${ut ? tanya('Tanggal kunjungan kedua', `<input class="isi" type="date" data-teks="Tanggal kunjungan kedua" value="${esc(j['Tanggal kunjungan kedua'] || '')}">`, 0, 'kalau ada, misalnya saat pengakuan batas') : ''}
   </div>
 
   <div class="panel" id="bag-surat"><h2><span class="no">2</span> Surat dan PBB<span class="ok">${okBag('surat') ? '<span class="chip hijau">Lengkap</span>' : ''}</span></h2>
     ${tanya('Kondisi surat tanah', opsi('Kondisi surat tanah', P['Kondisi surat tanah'], j['Kondisi surat tanah']), 1)}
     ${tanya('PBB', opsi('PBB', P.PBB, j.PBB), 1)}
+    ${ut ? `<div class="tanya"><div class="judul">Dokumen yang diperiksa<small>Uji Tuntas: tandai satu per satu</small></div>
+      ${j['Dokumen diperiksa'].map((x, i) => `<div class="patok">
+        <div class="kep"><b style="flex:1">${esc(x.dok)}</b></div>
+        <div class="pilih tiga" data-baris-opsi="Dokumen diperiksa|${i}|status">${STATUS_DOK.map(v => `<button class="opsi ${x.status === v ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>
+        <input class="isi" style="margin-top:6px;font-size:14px;padding:10px 12px" placeholder="Catatan (opsional)" data-baris="Dokumen diperiksa|${i}|catatan" value="${esc(x.catatan || '')}">
+      </div>`).join('')}</div>` : ''}
     <div class="tanya"><div class="judul">Foto dokumen<small>disimpan di folder, tidak masuk laporan</small></div>
       <select class="isi" id="labelDok">${LABEL_DOK.map(x => `<option ${x === d.labelDok ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <div class="aksi" style="margin-top:8px"><button class="btn putih kecil" data-foto-dok="kamera">📷 Kamera</button><button class="btn kecil" data-foto-dok="galeri">🖼 Dari galeri / WA</button></div>
@@ -756,11 +790,23 @@ function htmlSurvei(k, d, s) {
 
   ${ut ? `<div class="panel" id="bag-riwayat"><h2><span class="no">3</span> Riwayat dan status tanah<span class="ok">${okBag('riwayat') ? '<span class="chip hijau">Lengkap</span>' : ''}</span></h2>
     <div class="ket">Khusus Uji Tuntas dan Kawal.</div>
-    ${tanya('Riwayat tanah', `<textarea class="isi" data-teks="Riwayat tanah" placeholder="Dari siapa ke siapa, tahun, dan dasar suratnya">${esc(j['Riwayat tanah'] || '')}</textarea>`, 1)}
+    <div class="tanya"><div class="judul wajib">Riwayat tanah per tahun<small>dari pemilik pertama sampai penjual sekarang</small></div>
+      ${j['Riwayat (urutan)'].map((r, i) => `<div class="patok">
+        <div class="kep"><input class="isi" style="max-width:110px" inputmode="numeric" placeholder="Tahun" data-baris="Riwayat (urutan)|${i}|tahun" value="${esc(r.tahun || '')}">
+          <button class="btn kecil" data-hapus-baris="Riwayat (urutan)|${i}" aria-label="Hapus baris">✕</button></div>
+        <input class="isi" style="margin-top:6px" placeholder="Peristiwa (contoh: sertipikat terbit atas nama ayah penjual)" data-baris="Riwayat (urutan)|${i}|peristiwa" value="${esc(r.peristiwa || '')}">
+        <input class="isi" style="margin-top:6px;font-size:14px;padding:10px 12px" placeholder="Bukti (contoh: salinan sertipikat lama)" data-baris="Riwayat (urutan)|${i}|bukti" value="${esc(r.bukti || '')}">
+      </div>`).join('')}
+      <button class="btn penuh" data-tambah-baris="Riwayat (urutan)" style="margin-top:8px">+ Tambah tahun</button></div>
+    ${tanya('Catatan riwayat', `<textarea class="isi" data-teks="Riwayat tanah" placeholder="Opsional. Kosongkan bila tabel di atas sudah cukup">${esc(j['Riwayat tanah'] && j['Riwayat tanah'] !== ringkasRiwayat(j['Riwayat (urutan)']) ? j['Riwayat tanah'] : '')}</textarea>`)}
     ${tanya('Keterangan kepala desa', opsi('Keterangan kepala desa', P['Keterangan kepala desa'], j['Keterangan kepala desa']), 1)}
-    ${tanya('Kawasan hutan', opsi('Kawasan hutan', P['Kawasan hutan'], j['Kawasan hutan']), 1)}
-    ${tanya('Tanah adat atau marga', opsi('Tanah adat atau marga', P['Tanah adat atau marga'], j['Tanah adat atau marga']), 1)}
     ${tanya('Ahli waris dan suami/istri penjual', opsi('Ahli waris dan suami/istri penjual', P['Ahli waris dan suami/istri penjual'], j['Ahli waris dan suami/istri penjual']), 1)}
+    ${tanya('Tanah adat atau marga', opsi('Tanah adat atau marga', P['Tanah adat atau marga'], j['Tanah adat atau marga']), 1)}
+    ${tanya('Keterangan tanah adat', `<textarea class="isi" data-teks="Keterangan tanah adat" placeholder="Siapa yang ditemui (tetua kampung, kepala desa), kapan, dan apa keterangannya">${esc(j['Keterangan tanah adat'] || '')}</textarea>`)}
+    ${tanya('Kawasan hutan', opsi('Kawasan hutan', P['Kawasan hutan'], j['Kawasan hutan']), 1)}
+    ${tanya('Keterangan kawasan hutan dan tata ruang', `<textarea class="isi" data-teks="Keterangan kawasan hutan dan tata ruang" placeholder="Peta yang dicocokkan, jarak ke batas kawasan hutan, peruntukan tata ruang (APL, pertanian, permukiman)">${esc(j['Keterangan kawasan hutan dan tata ruang'] || '')}</textarea>`)}
+    ${tanya('Perkara di pengadilan', opsi('Perkara di pengadilan', P['Perkara di pengadilan'] || ['Tidak ditemukan perkara', 'Ada perkara terkait tanah ini', 'Belum dicek'], j['Perkara di pengadilan']), 1)}
+    ${tanya('Keterangan perkara', `<input class="isi" data-teks="Keterangan perkara" placeholder="Contoh: SIPP PN atas nama penjual dan pewaris, tidak ada perkara" value="${esc(j['Keterangan perkara'] || '')}">`)}
   </div>` : ''}
 
   <div class="panel" id="bag-simpul"><h2><span class="no">${ut ? 4 : 3}</span> Pertimbangan dan kesimpulan</h2>
@@ -775,6 +821,7 @@ function htmlSurvei(k, d, s) {
     ${ut ? tanya('Kesimpulan Uji Tuntas', opsi('Kesimpulan Uji Tuntas', P['Kesimpulan Uji Tuntas'], j['Kesimpulan Uji Tuntas'], 1), 1) +
       tanya('Alasan kesimpulan (Uji Tuntas)', `<textarea class="isi" data-teks="Alasan kesimpulan (Uji Tuntas)">${esc(j['Alasan kesimpulan (Uji Tuntas)'] || '')}</textarea>`, 1) +
       (j['Kesimpulan Uji Tuntas'] === 'Aman dengan syarat' ? tanya('Syarat sebelum membeli', `<textarea class="isi" data-teks="Syarat sebelum membeli" placeholder="Satu syarat per baris">${esc(j['Syarat sebelum membeli'] || '')}</textarea>`, 1) : '') +
+      tanya('Poin negosiasi', `<textarea class="isi" data-teks="Poin negosiasi" placeholder="Opsional. Satu poin per baris, misalnya selisih luas untuk potongan harga">${esc(j['Poin negosiasi'] || '')}</textarea>`) +
       tanya('Catatan pemeriksa (Uji Tuntas)', `<textarea class="isi" data-teks="Catatan pemeriksa (Uji Tuntas)">${esc(j['Catatan pemeriksa (Uji Tuntas)'] || '')}</textarea>`) : ''}
     <div id="peringatan">${htmlPeringatan(masalah)}</div>
   </div>`;
@@ -821,6 +868,18 @@ function pasangAksi() {
       d.jawab['Pertimbangan hukum sederhana'] = S.meta.pertimbangan.filter(p => arr.includes(p));
       simpanDraf(); renderKasus(true); return;
     }
+    if (el.classList.contains('opsi') && el.parentElement.dataset.barisOpsi) {
+      const [k, i, f] = el.parentElement.dataset.barisOpsi.split('|'), r = d.jawab[k][Number(i)];
+      r[f] = r[f] === ds.v ? '' : ds.v; simpanDraf();
+      $$('.opsi', el.parentElement).forEach(b => b.classList.toggle('on', b.dataset.v === r[f]));
+      segarkanBawah(); return;
+    }
+    if (ds.tambahBaris) { d.jawab[ds.tambahBaris].push({ tahun: '', peristiwa: '', bukti: '' }); simpanDraf(); renderKasus(true); return; }
+    if (ds.hapusBaris) {
+      const [k, i] = ds.hapusBaris.split('|'); d.jawab[k].splice(Number(i), 1);
+      if (!d.jawab[k].length) d.jawab[k].push({ tahun: '', peristiwa: '', bukti: '' });
+      simpanDraf(); renderKasus(true); return;
+    }
     if (el.classList.contains('opsi') && el.parentElement.dataset.titikStatus) {
       const t = d.titik.find(x => x.id === el.parentElement.dataset.titikStatus); t.status = t.status === ds.v ? '' : ds.v;
       simpanDraf(); renderKasus(true); return;
@@ -861,6 +920,7 @@ function pasangAksi() {
     const el = e.target;
     if (el.dataset.teks) { d.jawab[el.dataset.teks] = el.value; simpanDraf(); segarkanBawah(); }
     if (el.dataset.titikCatatan) { d.titik.find(x => x.id === el.dataset.titikCatatan).catatan = el.value; simpanDraf(); }
+    if (el.dataset.baris) { const [k, i, f] = el.dataset.baris.split('|'); d.jawab[k][Number(i)][f] = el.value; simpanDraf(); segarkanBawah(); }
   };
   app.onchange = e => {
     const el = e.target;

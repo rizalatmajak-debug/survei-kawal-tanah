@@ -78,7 +78,8 @@ var PILIHAN = {
   'Kawasan hutan': ['Di luar kawasan hutan', 'Berbatasan dengan kawasan hutan', 'Di dalam kawasan hutan', 'Belum dicek'],
   'Tanah adat atau marga': ['Bukan tanah adat/marga', 'Tanah adat/marga, sudah ada persetujuan tetua', 'Tanah adat/marga, belum ada persetujuan'],
   'Ahli waris dan suami/istri penjual': ['Semua setuju dan bersedia tanda tangan', 'Sebagian belum setuju', 'Tidak berlaku'],
-  'Kesimpulan Uji Tuntas': ['Aman', 'Aman dengan syarat', 'Jangan dibeli']
+  'Kesimpulan Uji Tuntas': ['Aman', 'Aman dengan syarat', 'Jangan dibeli'],
+  'Perkara di pengadilan': ['Tidak ditemukan perkara', 'Ada perkara terkait tanah ini', 'Belum dicek']
 };
 
 // ================================ PEMASANGAN ================================
@@ -511,6 +512,7 @@ function periksaIsian_(s, paket) {
     if (k === 'Aman' && /belum ada persetujuan/.test(s['Tanah adat atau marga'] || '')) m.push('Tanah adat/marga belum disetujui, tetapi kesimpulan "Aman"');
     if (k === 'Aman' && s['Keterangan kepala desa'] === 'Ada catatan sengketa') m.push('Ada catatan sengketa dari desa, tetapi kesimpulan "Aman"');
     if (k === 'Aman dengan syarat' && !s['Syarat sebelum membeli']) m.push('Kesimpulan "Aman dengan syarat" tetapi syarat kosong');
+    if (k === 'Aman' && /^Ada perkara/.test(s['Perkara di pengadilan'] || '')) m.push('Ada perkara di pengadilan, tetapi kesimpulan "Aman"');
   }
   return m;
 }

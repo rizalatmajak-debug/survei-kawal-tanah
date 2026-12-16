@@ -41,7 +41,8 @@ function statusJawaban_(judul, nilai) {
     'Keterangan kepala desa': { 'Tidak ada sengketa': ['Tidak ada sengketa', 'ok'], 'Ada catatan sengketa': ['Ada sengketa', 'bad'], 'Belum didapat': ['Belum didapat', 'warn'] },
     'Kawasan hutan': { 'Di luar kawasan hutan': ['Di luar kawasan', 'ok'], 'Berbatasan dengan kawasan hutan': ['Berbatasan', 'warn'], 'Di dalam kawasan hutan': ['Di dalam kawasan', 'bad'], 'Belum dicek': ['Belum dicek', 'warn'] },
     'Tanah adat atau marga': { 'Bukan tanah adat/marga': ['Tidak ada klaim', 'ok'], 'Tanah adat/marga, sudah ada persetujuan tetua': ['Ada persetujuan', 'ok'], 'Tanah adat/marga, belum ada persetujuan': ['Belum disetujui', 'bad'] },
-    'Ahli waris dan suami/istri penjual': { 'Semua setuju dan bersedia tanda tangan': ['Setuju', 'ok'], 'Sebagian belum setuju': ['Belum semua', 'bad'], 'Tidak berlaku': ['Tidak berlaku', 'ok'] }
+    'Ahli waris dan suami/istri penjual': { 'Semua setuju dan bersedia tanda tangan': ['Setuju', 'ok'], 'Sebagian belum setuju': ['Belum semua', 'bad'], 'Tidak berlaku': ['Tidak berlaku', 'ok'] },
+    'Perkara di pengadilan': { 'Tidak ditemukan perkara': ['Tidak ditemukan', 'ok'], 'Ada perkara terkait tanah ini': ['Ada perkara', 'bad'], 'Belum dicek': ['Belum dicek', 'warn'] }
   };
   var p = (peta[judul] || {})[nilai];
   return p || [nilai ? 'Lihat catatan' : 'Belum diisi', 'warn'];
@@ -50,10 +51,11 @@ function statusJawaban_(judul, nilai) {
 /** Temuan utama yang tidak "ok", untuk ringkasan. */
 function temuanUtama_(s, jenis) {
   var judul = ['Patok batas', 'Batas dibanding keterangan penjual', 'Pengakuan tetangga batas', 'Penguasaan tanah sekarang', 'Kondisi surat tanah', 'PBB'];
-  if (jenis !== 'CEK') judul = judul.concat(['Keterangan kepala desa', 'Kawasan hutan', 'Tanah adat atau marga', 'Ahli waris dan suami/istri penjual']);
+  if (jenis !== 'CEK') judul = judul.concat(['Keterangan kepala desa', 'Kawasan hutan', 'Tanah adat atau marga', 'Ahli waris dan suami/istri penjual', 'Perkara di pengadilan']);
   var nama = { 'Patok batas': 'Patok batas', 'Batas dibanding keterangan penjual': 'Batas dibanding keterangan penjual', 'Pengakuan tetangga batas': 'Pengakuan tetangga batas',
     'Penguasaan tanah sekarang': 'Penguasaan tanah', 'Kondisi surat tanah': 'Surat tanah', 'PBB': 'PBB', 'Keterangan kepala desa': 'Keterangan kepala desa',
-    'Kawasan hutan': 'Kawasan hutan', 'Tanah adat atau marga': 'Tanah adat atau marga', 'Ahli waris dan suami/istri penjual': 'Ahli waris dan suami/istri penjual' };
+    'Kawasan hutan': 'Kawasan hutan', 'Tanah adat atau marga': 'Tanah adat atau marga', 'Ahli waris dan suami/istri penjual': 'Ahli waris dan suami/istri penjual',
+    'Perkara di pengadilan': 'Perkara di pengadilan' };
   var out = [];
   judul.forEach(function (j) {
     var st = statusJawaban_(j, s[j]);
@@ -354,6 +356,7 @@ function susunLaporan_(body, d) {
     return { noLap: noLap, jenisDok: 'LAPORAN AKHIR PENDAMPINGAN' };
   }
 
+  if (jenis === 'UJI') return susunUji_(body, d, { aksen: aksen, noLap: noLap, objek: objek, tglSurvei: tglSurvei, chips: chips, bagian: bagian });
   var cek = jenis === 'CEK';
   var k = cek ? s['Kesimpulan Cek Cepat'] : s['Kesimpulan Uji Tuntas'];
   var alasan = cek ? s['Alasan kesimpulan (Cek Cepat)'] : s['Alasan kesimpulan (Uji Tuntas)'];
@@ -463,6 +466,170 @@ function susunLaporan_(body, d) {
     '#F4F3FB', '#E4E2F0', true);
   tandaTangan_(body, ['Diperiksa oleh', d.pemeriksa, NAMA_USAHA], ['Disetujui oleh', 'Direktur', NAMA_USAHA]);
   return { noLap: noLap, jenisDok: cek ? 'CATATAN CEK CEPAT' : 'LAPORAN UJI TUNTAS' };
+}
+
+/** Riwayat per baris -> teks ringkas (sama dengan ringkasRiwayat di aplikasi). */
+function ringkasRiwayat_(rows) {
+  return [].concat(rows || []).filter(function (r) { return r && String(r.peristiwa || '').trim(); }).map(function (r) {
+    return [String(r.tahun || '').trim(), String(r.peristiwa).trim(), r.bukti && String(r.bukti).trim() ? '(' + String(r.bukti).trim() + ')' : '']
+      .filter(String).join(' ');
+  }).join('\n');
+}
+
+/** Paragraf berisi badge lalu keterangan. */
+function parBadge_(body, st, teks) {
+  var awal = ' ● ' + st[0] + ' ';
+  var p = par_(body, awal + '  ' + (teks || ''), { sesudah: 4 });
+  sorot_(p, 0, awal.length - 1, WARNA_ST[st[1]][0], WARNA_ST[st[1]][1], true);
+  return p;
+}
+
+/** Laporan Uji Tuntas Lengkap: 12 bagian, mengikuti contoh laporan yang disepakati. */
+function susunUji_(body, d, o) {
+  var s = d.s || {};
+  var bagian = o.bagian;
+  var kunjungan2 = s['Tanggal kunjungan kedua'] ? formatTanggalForm_(s['Tanggal kunjungan kedua']) : '';
+  var chips = o.chips.slice();
+  if (kunjungan2) chips[4] = ['Pemeriksaan', o.tglSurvei + ' dan ' + kunjungan2];
+  var k = s['Kesimpulan Uji Tuntas'];
+  var titik = s['Titik patok'] || [];
+  var luas = titik.length && typeof luasGps_ === 'function' ? luasGps_(titik) : 0;
+  var klaim = Number(String(d.luas || '').replace(/[^0-9,]/g, '').replace(',', '.'));
+  var batas = [].concat(s['Batas per sisi'] || []).filter(function (b) { return b && (b.dengan || b.hadir || b.sikap); });
+  var dok = [].concat(s['Dokumen diperiksa'] || []).filter(function (x) { return x && x.status; });
+  var riwayat = [].concat(s['Riwayat (urutan)'] || []).filter(function (r) { return r && String(r.peristiwa || '').trim(); });
+
+  kop_(body, { aksen: o.aksen, pill: 'PATOK 02 · UJI TUNTAS', judul1: 'Laporan', judul2: 'Uji Tuntas', judul3: 'Tanah di Desa ' + (d.desa || '-'),
+    lead: 'Pemeriksaan menyeluruh atas fisik, batas, dokumen, riwayat, tanah adat, kawasan hutan, dan perkara sebelum transaksi.', wa: d.wa, chips: chips });
+
+  // 1. Ringkasan
+  bagian('Ringkasan eksekutif');
+  kotakKesimpulan_(body, k || '-', s['Alasan kesimpulan (Uji Tuntas)'] || '-', PILIHAN['Kesimpulan Uji Tuntas'], k, o.aksen);
+  subjudul_(body, 'Ringkasan temuan');
+  var kurangDok = dok.filter(function (x) { return x.status === 'Belum ada'; }).length;
+  var stSurat = statusJawaban_('Kondisi surat tanah', s['Kondisi surat tanah']);
+  if (kurangDok && stSurat[1] === 'ok') stSurat = [kurangDok + ' kurang', 'warn'];
+  var ringkas = [
+    ['Fisik tanah dan patok', { badge: statusJawaban_('Patok batas', s['Patok batas']) }, s['Patok batas'] || '-'],
+    ['Batas dengan tetangga', { badge: statusJawaban_('Pengakuan tetangga batas', s['Pengakuan tetangga batas']) }, s['Pengakuan tetangga batas'] || '-']
+  ];
+  if (luas && klaim) {
+    var sel = Math.abs(luas - klaim) / klaim;
+    ringkas.push(['Luas', { badge: sel <= 0.05 ? ['Sesuai', 'ok'] : ['Selisih', 'warn'] }, 'GPS ±' + angka_(luas) + ' m² dibanding ' + angka_(klaim) + ' m² (' + (Math.round(sel * 1000) / 10).toString().replace('.', ',') + '%)']);
+  }
+  ringkas = ringkas.concat([
+    ['Kelengkapan surat', { badge: stSurat }, (s['Kondisi surat tanah'] || '-') + (kurangDok ? '; ' + kurangDok + ' dokumen belum ada' : '')],
+    ['Riwayat dan ahli waris', { badge: statusJawaban_('Ahli waris dan suami/istri penjual', s['Ahli waris dan suami/istri penjual']) }, s['Ahli waris dan suami/istri penjual'] || '-'],
+    ['PBB', { badge: statusJawaban_('PBB', s['PBB']) }, s['PBB'] || '-'],
+    ['Keterangan kepala desa', { badge: statusJawaban_('Keterangan kepala desa', s['Keterangan kepala desa']) }, s['Keterangan kepala desa'] || '-'],
+    ['Tanah adat atau marga', { badge: statusJawaban_('Tanah adat atau marga', s['Tanah adat atau marga']) }, s['Tanah adat atau marga'] || '-'],
+    ['Kawasan hutan dan tata ruang', { badge: statusJawaban_('Kawasan hutan', s['Kawasan hutan']) }, s['Kawasan hutan'] || '-'],
+    ['Perkara di pengadilan', { badge: statusJawaban_('Perkara di pengadilan', s['Perkara di pengadilan']) }, s['Keterangan perkara'] || s['Perkara di pengadilan'] || '-']
+  ]);
+  tabelData_(body, ['Aspek', 'Hasil', 'Keterangan'], ringkas, [150, 95, 0]);
+
+  // 2. Ruang lingkup
+  bagian('Ruang lingkup dan metode');
+  var kunj = kunjungan2 ? 'Dua kunjungan lapangan (' + o.tglSurvei + ' dan ' + kunjungan2 + ')' : 'Kunjungan lapangan ' + o.tglSurvei;
+  tabelData_(body, ['Aspek', 'Metode', 'Sumber'], [
+    ['Fisik, patok, dan batas', kunj + '; foto dan titik GPS setiap sudut; pertemuan dengan pemilik tanah yang berbatasan', { kecil: 'Lapangan' }],
+    ['Kelengkapan surat', 'Pencocokan dokumen asli dengan salinan dan identitas para pihak', { kecil: 'Dokumen dari penjual' }],
+    ['Riwayat dan ahli waris', 'Penelusuran dokumen peralihan dan wawancara keluarga', { kecil: 'Dokumen keluarga, kantor desa' }],
+    ['Tanah adat', 'Wawancara tetua kampung dan kepala desa', { kecil: 'Keterangan lisan, dicatat' }],
+    ['Kawasan hutan dan tata ruang', 'Pencocokan titik koordinat dengan peta kawasan hutan dan peta tata ruang', { kecil: 'Peta resmi yang dapat diakses publik' }],
+    ['Perkara', 'Penelusuran nama para pihak', { kecil: 'SIPP pengadilan negeri' }]
+  ], [130, 0, 130]);
+
+  // 3. Data
+  bagian('Data objek dan para pihak');
+  tabelKv_(body, [['Pembeli (klien)', d.klien], ['Penjual', d.penjual], ['Objek', o.objek], ['Alas hak', d.surat], ['Harga yang ditawarkan', d.harga]]);
+
+  // 4. Fisik, patok, batas
+  bagian('Fisik tanah, patok, dan batas');
+  galeri_(body, d.foto || []);
+  if (d.foto && d.foto.length) par_(body, 'Gambar 1. Foto lapangan. Foto diberi cap waktu dan titik GPS oleh aplikasi.', { ukuran: 7.6, warna: '#6B6890', sebelum: 3, sesudah: 6 });
+  if (titik.length) {
+    tabelData_(body, ['Titik', 'Keberadaan', 'Titik GPS', 'Catatan'], titik.map(function (t) {
+      var stt = t.status === 'Ada' ? ['Ada', 'ok'] : /tidak/i.test(t.status || '') ? [t.status, 'bad'] : [t.status || 'Belum dicek', 'warn'];
+      var g = typeof t.lat === 'number' ? t.lat.toFixed(6) + ', ' + t.lng.toFixed(6) + (t.akurasi ? ' (±' + Math.round(t.akurasi) + ' m)' : '') : 'tanpa GPS';
+      return [t.sudut, { badge: stt }, { kecil: g }, t.catatan || ' '];
+    }), [80, 80, 150, 0]);
+    if (luas) par_(body, 'Perkiraan luas dari titik GPS: sekitar ' + angka_(luas) + ' m²' + (klaim ? ' (menurut penjual ' + angka_(klaim) + ' m²)' : '') +
+      '. Ini perkiraan kasar dari GPS ponsel, bukan hasil ukur resmi.', { ukuran: 7.8, warna: '#6B6890', sebelum: 3, sesudah: 6 });
+  }
+  if (batas.length) {
+    subjudul_(body, 'Pengakuan pemilik tanah yang berbatasan' + (kunjungan2 ? ' (' + kunjungan2 + ')' : ''));
+    tabelData_(body, ['Sisi', 'Berbatasan dengan', 'Hadir', 'Sikap'], batas.map(function (b) {
+      return [b.sisi, b.dengan || '-', b.hadir || '-', { badge: b.sikap === 'Setuju' ? ['Setuju', 'ok'] : b.sikap === 'Keberatan' ? ['Keberatan', 'bad'] : [b.sikap || 'Belum ditanya', 'warn'] }];
+    }), [60, 0, 130, 85]);
+  }
+  tabelData_(body, ['Hal yang diperiksa', 'Hasil', 'Keterangan'], ['Batas dibanding keterangan penjual', 'Pengakuan tetangga batas', 'Penguasaan tanah sekarang'].map(function (j) {
+    return [j, { badge: statusJawaban_(j, s[j]) }, s[j] || '-'];
+  }), [165, 95, 0]);
+
+  // 5. Kelengkapan surat
+  bagian('Kelengkapan surat');
+  var barisDok = [['Kondisi surat tanah', { badge: statusJawaban_('Kondisi surat tanah', s['Kondisi surat tanah']) }, s['Kondisi surat tanah'] || '-'],
+    ['PBB', { badge: statusJawaban_('PBB', s['PBB']) }, s['PBB'] || '-']];
+  dok.forEach(function (x) {
+    barisDok.push([x.dok, { badge: x.status === 'Ada' ? ['Ada', 'ok'] : x.status === 'Belum ada' ? ['Belum ada', 'bad'] : ['Tidak berlaku', 'ok'] }, x.catatan || ' ']);
+  });
+  tabelData_(body, ['Dokumen', 'Status', 'Catatan'], barisDok, [185, 85, 0]);
+
+  // 6. Riwayat
+  bagian('Riwayat tanah');
+  if (riwayat.length) tabelData_(body, ['Tahun', 'Peristiwa', 'Bukti'], riwayat.map(function (r) { return [r.tahun || '-', r.peristiwa, { kecil: r.bukti || ' ' }]; }), [55, 0, 150]);
+  if (s['Riwayat tanah'] && s['Riwayat tanah'] !== ringkasRiwayat_(riwayat)) par_(body, s['Riwayat tanah'], { sebelum: 4 });
+  tabelData_(body, ['Aspek', 'Hasil', 'Keterangan'], ['Keterangan kepala desa', 'Ahli waris dan suami/istri penjual'].map(function (j) {
+    return [j, { badge: statusJawaban_(j, s[j]) }, s[j] || '-'];
+  }), [165, 95, 0]);
+
+  // 7-9
+  bagian('Tanah adat atau marga');
+  parBadge_(body, statusJawaban_('Tanah adat atau marga', s['Tanah adat atau marga']), s['Tanah adat atau marga'] || '-');
+  if (s['Keterangan tanah adat']) par_(body, s['Keterangan tanah adat']);
+  bagian('Kawasan hutan dan tata ruang');
+  parBadge_(body, statusJawaban_('Kawasan hutan', s['Kawasan hutan']), s['Kawasan hutan'] || '-');
+  if (s['Keterangan kawasan hutan dan tata ruang']) par_(body, s['Keterangan kawasan hutan dan tata ruang']);
+  bagian('Perkara di pengadilan');
+  parBadge_(body, statusJawaban_('Perkara di pengadilan', s['Perkara di pengadilan']), s['Perkara di pengadilan'] || 'Belum diisi');
+  if (s['Keterangan perkara']) par_(body, s['Keterangan perkara']);
+
+  // 10. Analisis risiko
+  var dipilih = [].concat(s['Pertimbangan hukum sederhana'] || []).filter(String);
+  var risiko = dipilih.filter(function (x) { return x !== NASIHAT_BAYAR; });
+  bagian('Analisis risiko');
+  if (risiko.length) {
+    tabelData_(body, ['No', 'Risiko', 'Pertimbangan', 'Dasar hukum', 'Tingkat'], risiko.map(function (x, i) {
+      var r = RISIKO_BAKU[x] || [x, x, '–', 'Sedang'];
+      return [String(i + 1), r[0], r[1], { kecil: r[2] }, { badge: [r[3], r[3] === 'Tinggi' ? 'bad' : r[3] === 'Aman' ? 'ok' : 'warn'] }];
+    }), [30, 95, 0, 92, 60]);
+  } else par_(body, 'Tidak ada risiko khusus dari hal-hal yang diperiksa.');
+
+  // 11. Syarat dan negosiasi
+  bagian('Syarat sebelum pembayaran dan poin negosiasi');
+  var syarat = String(s['Syarat sebelum membeli'] || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
+  if (dipilih.indexOf(NASIHAT_BAYAR) >= 0) syarat.push('Jangan membayar uang muka sebelum hal-hal pada analisis risiko diselesaikan.');
+  if (syarat.length) { kotak_(body, 'Syarat sebelum pembayaran', syarat.map(function (x, i) { return (i + 1) + '.  ' + x; }), '#FFF3EE', '#FFD6C8'); par_(body, ' ', { sesudah: 2 }); }
+  var nego = String(s['Poin negosiasi'] || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
+  if (nego.length) { kotak_(body, 'Poin negosiasi', nego.map(function (x) { return '•  ' + x; }), '#F4F3FB', '#E4E2F0'); par_(body, ' ', { sesudah: 2 }); }
+  daftarBernomor_(body, [saran_(k)]);
+  if (s['Catatan pemeriksa (Uji Tuntas)']) { par_(body, ' ', { sesudah: 2 }); kotak_(body, 'Catatan pemeriksa', [s['Catatan pemeriksa (Uji Tuntas)']]); }
+
+  // 12. Dasar hukum
+  bagian('Dasar hukum');
+  daftarBernomor_(body, ['Undang-Undang Nomor 5 Tahun 1960 tentang Peraturan Dasar Pokok-Pokok Agraria.',
+    'Undang-Undang Nomor 1 Tahun 1974 tentang Perkawinan, Pasal 35 dan 36.',
+    'Undang-Undang Nomor 41 Tahun 1999 tentang Kehutanan.',
+    'Peraturan Pemerintah Nomor 24 Tahun 1997 tentang Pendaftaran Tanah, Pasal 17, 18, 37, dan 39.',
+    'Peraturan Pemerintah Nomor 18 Tahun 2021 tentang Hak Pengelolaan, Hak Atas Tanah, Satuan Rumah Susun, dan Pendaftaran Tanah.']);
+  par_(body, 'Lampiran disimpan di folder kasus: foto lapangan, foto dokumen, dan titik koordinat patok.', { ukuran: 7.8, warna: '#6B6890', sebelum: 4 });
+
+  par_(body, ' ', { sesudah: 4 });
+  kotak_(body, '', ['Batasan tanggung jawab. Laporan ini didasarkan pada pemeriksaan lapangan, dokumen yang diperlihatkan, keterangan para pihak, dan sumber terbuka pada tanggal pemeriksaan. Titik koordinat diambil dengan GPS ponsel dan bukan hasil pengukuran resmi. Laporan ini bukan pendapat hukum advokat dan tidak menjamin hal yang tidak diungkapkan para pihak.'],
+    '#F4F3FB', '#E4E2F0', true);
+  tandaTangan_(body, ['Diperiksa oleh', d.pemeriksa, NAMA_USAHA], ['Disetujui oleh', 'Direktur', NAMA_USAHA]);
+  return { noLap: o.noLap, jenisDok: 'LAPORAN UJI TUNTAS' };
 }
 
 /** Susun laporan di Google Docs sementara, ekspor ke PDF, lalu buang Docs-nya. Mengembalikan blob PDF. */
