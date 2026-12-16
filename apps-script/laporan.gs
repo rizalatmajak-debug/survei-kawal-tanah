@@ -438,7 +438,7 @@ function susunLaporan_(body, d) {
     tabelData_(body, ['No', 'Temuan', 'Pertimbangan', 'Dasar hukum', 'Tingkat'], risiko.map(function (x, i) {
       var r = RISIKO_BAKU[x] || [x, x, '–', 'Sedang'];
       return [String(i + 1), r[0], r[1], { kecil: r[2] }, { badge: [r[3], r[3] === 'Tinggi' ? 'bad' : r[3] === 'Aman' ? 'ok' : 'warn'] }];
-    }), [24, 95, 0, 95, 62]);
+    }), [30, 95, 0, 92, 60]);
   } else {
     par_(body, 'Tidak ada catatan risiko khusus dari hal-hal yang diperiksa.');
   }
