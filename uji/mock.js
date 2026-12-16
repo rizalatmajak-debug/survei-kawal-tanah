@@ -1,5 +1,5 @@
 const fs=require('fs');
-const src=fs.readFileSync(__dirname+'/../orkestrator-kawal-tanah.gs','utf8')+(process.env.TAMBAH?'\n'+process.env.TAMBAH.split(',').map(f=>fs.readFileSync(f,'utf8')).join('\n'):'');
+const src=fs.readFileSync(__dirname+'/../apps-script/orkestrator-kawal-tanah.gs','utf8')+'\n'+fs.readFileSync(__dirname+'/../apps-script/laporan.gs','utf8')+(process.env.TAMBAH?'\n'+process.env.TAMBAH.split(',').map(f=>fs.readFileSync(f,'utf8')).join('\n'):'');
 const log=[];const mails=[];
 // ---- Utilities ----
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -8,7 +8,7 @@ const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function fmt(d,tz,p){const x=new Date(d.getTime()+7*3600e3);const pad=n=>('0'+n).slice(-2);
  const tok={yyyy:x.getUTCFullYear(),MMMM:MONL[x.getUTCMonth()],MMM:MON[x.getUTCMonth()],MM:pad(x.getUTCMonth()+1),dd:pad(x.getUTCDate()),HH:pad(x.getUTCHours()),mm:pad(x.getUTCMinutes()),ss:pad(x.getUTCSeconds()),EEE:DAY[x.getUTCDay()],u:(x.getUTCDay()||7)};
  return p.split(/('[^']*')/).map(seg=>seg[0]==="'"?seg.slice(1,-1):seg.replace(/yyyy|MMMM|MMM|MM|dd|HH|mm|ss|EEE|u/g,t=>tok[t])).join('');}
-const Utilities={formatDate:fmt,base64Decode:x=>'BYTES:'+x,base64Encode:x=>Buffer.from('%PDF-1.4 tiruan').toString('base64'),newBlob:(d,mime,name)=>({data:d,mime,name})};
+const Utilities={formatDate:fmt,base64Decode:x=>'BYTES:'+x,base64Encode:x=>Buffer.from('%PDF-1.4 tiruan').toString('base64'),newBlob:(d,mime,name)=>({data:d,mime,name,getAs(){return {html:d,name,setName(n){this.name=n;return this}}}})};
 // ---- Sheets ----
 function Sheet(name){this.name=name;this.data=[];}
 Sheet.prototype={getName(){return this.name},setName(n){this.name=n;return this},
@@ -36,7 +36,7 @@ let idc=0;const files={};
 function nid(){return 'ID'+String(++idc).padStart(28,'0')}
 function File(name,mime,parent,content){this.id=nid();this.name=name;this.mime=mime||'doc';this.parent=parent;this.trashed=false;this.content=content;files[this.id]=this}
 File.prototype={getBlob2(){},setDescription(d){this.desc=d;return this},getDescription(){return this.desc||null},setName(n){this.name=n;return this},getId(){return this.id},getName(){return this.name},getUrl(){return 'https://drive/'+this.id},getMimeType(){return this.mime},
- moveTo(f){this.parent=f;return this},setTrashed(t){this.trashed=t},getBlob(){return {img:this.name,getBytes(){return [1,2]}}},
+ moveTo(f){this.parent=f;return this},setTrashed(t){this.trashed=t},getBlob(){return {img:this.name,getBytes(){return [1,2]},getContentType(){return 'image/jpeg'}}},getThumbnail(){return this.getBlob()},
  getAs(){const f=this;return {setName(n){return {pdfOf:f.id,name:n}}}},
  makeCopy(n,folder){const c=new File(n,'doc',folder,JSON.parse(JSON.stringify(docs[this.id])));docs[c.id]=c.content;return c},
  setSharing(a,p){this.shared=a+'/'+p},getParents(){const p=this.parent;let d=false;return {next(){return p}}}};
@@ -44,7 +44,7 @@ function Folder(name,parent){this.id=nid();this.name=name;this.parent=parent||nu
 const it=a=>{let i=0;return {hasNext(){return i<a.length},next(){return a[i++]}}};
 Folder.prototype={addEditor(){},getId(){return this.id},getUrl(){return 'https://drive/'+this.id},createFolder(n){return new Folder(n,this)},getName(){return this.name},getParents(){const p=this.parent;return {hasNext(){return !!p},next(){return p}}},
  getFoldersByName(n){return it(Object.values(files).filter(f=>f instanceof Folder&&f.parent===this&&f.name===n))},
- createFile(b){const f=new File(b.name,b.mime||'application/pdf',this);f.pdfOf=b.pdfOf;return f},
+ createFile(b){const f=new File(b.name,b.mime||'application/pdf',this);f.pdfOf=b.pdfOf;if(b.html)f.content=b.html;return f},
  _files(){return Object.values(files).filter(f=>f instanceof File&&f.parent===this&&!f.trashed)},
  getFilesByName(n){return it(this._files().filter(f=>f.name===n))},getFiles(){return it(this._files())}};
 const DriveApp={createFolder(n){return new Folder(n)},getFileById(id){return files[id]},getFolderById(id){return files[id]},
@@ -94,4 +94,6 @@ const cache={};const CacheService={getScriptCache(){return {get(k){return cache[
 const MailApp={sendEmail(to,sub,body,opt){mails.push({to,sub,body,opt})}};
 const Logger={log(x){log.push(x)}};
 const sesi={aktif:'pemilik@x'};const Session={getActiveUser(){return {getEmail(){return sesi.aktif}}},getEffectiveUser(){return {getEmail(){return 'pemilik@x'}}}};
-module.exports={sesi,cache,File,src,ctx:{Utilities,SpreadsheetApp,DriveApp,DocumentApp,CalendarApp,FormApp,PropertiesService,LockService,ScriptApp,MailApp,Logger,Session,CacheService,console},resp,mails,log,triggers,events,files,docs,responses,get sheet(){return ssObj.getSheetByName('Kasus')},get fSurvei(){return fSurvei}};
+function teksHtml(h){return String(h).replace(/<br>/g,'\n').replace(/<\/td>/g,' | ').replace(/<\/(tr|p|li|div|h3)>/g,'\n').replace(/<[^>]+>/g,'').replace(/&#9679;/g,'●').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')}
+function fotoHtml(h){return [...String(h).matchAll(/<div class="cap"><b>(F\d+)<\/b> ([^<]*)/g)].map(x=>x[1]+' '+x[2])}
+module.exports={teksHtml,fotoHtml,laporanHtml:url=>files[String(url).split('/').pop()].content,sesi,cache,File,src,ctx:{Utilities,SpreadsheetApp,DriveApp,DocumentApp,CalendarApp,FormApp,PropertiesService,LockService,ScriptApp,MailApp,Logger,Session,CacheService,console},resp,mails,log,triggers,events,files,docs,responses,get sheet(){return ssObj.getSheetByName('Kasus')},get fSurvei(){return fSurvei}};

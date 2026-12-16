@@ -644,10 +644,10 @@ function htmlLaporan(k) {
     <h2>${akhir ? 'Laporan akhir' : 'Laporan'} <span class="chip ok ${k.Status === st.SIAP ? 'hijau' : k.Status === st.CEK_ULANG ? 'merah' : 'kuning'}">${esc(k.Status)}</span></h2>
     ${masalah.length ? `<div class="awas"><b>Sistem menemukan isian yang bertentangan</b><ul>${masalah.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
        <div style="margin-top:6px">Perbaiki isian di bawah lalu kirim ulang, atau setujui kalau memang sudah benar.</div></div>` : ''}
-    <div class="ket" style="margin-top:8px">${k.Status === st.SIAP ? 'Sudah disetujui. Kirim pesan ke klien, lampirkan PDF, lalu tandai terkirim.' : 'Baca PDF dulu sebelum menyetujui. Kalau ada kalimat yang perlu diubah, edit di Docs lalu pilih Aksi "Buat ulang PDF dari Docs" di Sheet.'}</div>
+    <div class="ket" style="margin-top:8px">${k.Status === st.SIAP ? 'Sudah disetujui. Kirim pesan ke klien, lampirkan PDF, lalu tandai terkirim.' : 'Baca PDF dulu sebelum menyetujui. Kalau ada yang perlu diubah, perbaiki isian di bawah lalu tekan Kirim lagi; PDF dibuat ulang otomatis.'}</div>
     <div class="aksi">
       <a class="btn putih" href="${esc(k['Laporan PDF'])}" target="_blank" rel="noopener">Buka PDF</a>
-      <a class="btn" href="${esc(k['Laporan Docs'])}" target="_blank" rel="noopener">Edit di Docs</a>
+      ${k['Laporan Docs'] ? `<a class="btn" href="${esc(k['Laporan Docs'])}" target="_blank" rel="noopener">Edit di Docs</a>` : ''}
     </div>
     ${k.Status !== st.SIAP ? `<button class="btn merah penuh" data-aksi="setujui" style="margin-top:10px">Setujui laporan</button>` : `
       <div class="aksi" style="flex-direction:column">

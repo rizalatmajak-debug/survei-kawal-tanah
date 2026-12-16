@@ -1,6 +1,6 @@
 // Uji server Aplikasi Survei (aplikasi-survei.gs) di atas tiruan Google Apps Script.
 // Jalankan dari folder orkestrator:  node uji/jalan-aplikasi.js
-process.env.TAMBAH = __dirname + '/../aplikasi-survei.gs';
+process.env.TAMBAH = __dirname + '/../apps-script/aplikasi-survei.gs';
 const m = require('./mock.js'); const vm = require('vm');
 const ctx = vm.createContext(m.ctx); vm.runInContext(m.src, ctx);
 let lulus = 0, gagal = 0;
@@ -71,11 +71,11 @@ ok(lempar(() => ctx.apiKirimSurvei(PIN, no1, Object.assign({}, s), 'k1'), /Belum
 s['Kesimpulan Cek Cepat'] = 'Hati-hati'; s['Alasan kesimpulan (Cek Cepat)'] = 'Patok selatan hilang dan PBB menunggak.';
 const h = ctx.apiKirimSurvei(PIN, no1, JSON.parse(JSON.stringify(s)), 'k1');
 ok(h.status === 'Perlu diperiksa' && v(2, 'Status') === 'Perlu diperiksa' && /^https:\/\/drive/.test(h.pdf), 'survei dari aplikasi -> laporan PDF, status Perlu diperiksa');
-const isi = m.docs[ctx.idDariUrl_(v(2, 'Laporan Docs'))].join('\n');
-ok(/Patok batas \| Ada sebagian/.test(isi), 'patok batas disimpulkan dari tiap sudut (Ada sebagian)');
-ok(/• Selatan: tidak ada · 2\.272920, 98\.771380 \(±7 m\)/.test(isi) && /luas dari titik GPS: sekitar (3\d\d|4\d\d) m²/.test(isi), 'rincian patok + luas GPS masuk laporan');
+const html1 = m.laporanHtml(v(2, 'Laporan PDF')); const isi = m.teksHtml(html1);
+ok(/Patok batas \| ● Sebagian \| Ada sebagian/.test(isi), 'patok batas disimpulkan dari tiap sudut (Ada sebagian)');
+ok(/Selatan \| ● Tidak ada \| 2\.272920, 98\.771380 \(±7 m\)/.test(isi) && /luas dari titik GPS: sekitar (3\d\d|4\d\d) m²/.test(isi), 'rincian patok + luas GPS masuk laporan');
 const lm = isi.match(/sekitar ([\d.]+) m²/); console.log('    luas GPS:', lm && lm[1], 'm² (kotak ±20 x 20 m)');
-const imgs = m.docs[ctx.idDariUrl_(v(2, 'Laporan Docs'))].filter(x => /IMG/.test(x));
+const imgs = m.fotoHtml(html1);
 ok(imgs.length === 3 && /F1 Patok utara/.test(imgs[0]) && /F2 Patok timur/.test(imgs[1]) && /F3 Jalan masuk/.test(imgs[2]), 'foto laporan diurutkan ulang: patok dulu, lalu lokasi');
 const tab = m.ctx.SpreadsheetApp.openById().getSheetByName('Survei Aplikasi');
 const nTab = tab.data.length;
@@ -109,9 +109,9 @@ ok(lempar(() => ctx.apiTahapKawal(PIN, no2, 'Kawal: sembarang', '2026-12-20'), /
 ok(ctx.apiTahapKawal(PIN, no2, 'Kawal: akta PPAT', '2026-12-22').laporanAkhir === false, 'tahap 1 selesai');
 ctx.apiTahapKawal(PIN, no2, 'Kawal: pajak', '2026-12-23');
 const ak = ctx.apiTahapKawal(PIN, no2, 'Kawal: balik nama', '2027-01-15');
-const isi3 = m.docs[ctx.idDariUrl_(v(3, 'Laporan Docs'))].join('\n');
+const isi3 = m.teksHtml(m.laporanHtml(v(3, 'Laporan PDF')));
 ok(ak.laporanAkhir && v(3, 'Jenis laporan') === 'Akhir' && /22 Desember 2026/.test(isi3) && /15 Januari 2027/.test(isi3), 'tiga tahap selesai -> laporan akhir dengan tanggal dari aplikasi');
-ok(/AMAN DENGAN SYARAT/.test(isi3), 'laporan akhir memakai isian survei dari aplikasi');
+ok(/Aman dengan syarat/.test(isi3), 'laporan akhir memakai isian survei dari aplikasi');
 ok(ak.detail.Status === 'Perlu diperiksa', 'laporan akhir menunggu persetujuan');
 
 // --- kunci PIN ---

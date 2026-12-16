@@ -6,7 +6,7 @@
  *   1. Agen Intake      : form klien masuk -> nomor kasus, folder Drive, ringkasan, dokumen kurang
  *   2. Agen Jadwal      : jadwal survei otomatis di Google Calendar, bisa digeser mitra
  *   3. Agen Olah Data   : form Hasil Survei masuk -> rapikan, periksa isian yang bertentangan
- *   4. Agen Penyusun    : laporan PDF sesuai paket dari templat Google Docs + pesan WA
+ *   4. Agen Penyusun    : laporan PDF sesuai paket (dibuat dari HTML di laporan.gs) + pesan WA
  *
  * CARA PASANG: lihat panduan-pasang-orkestrator.md. Ringkasnya:
  *   - Isi bagian PENGATURAN AWAL di bawah, simpan.
@@ -109,7 +109,7 @@ function pasang() {
     sh.getRange(2, KOLOM.indexOf(k) + 1, 999, 1).setDataValidation(cb);
   });
   sh.getRange(2, KOLOM.indexOf('Aksi') + 1, 999, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['Buat ulang PDF dari Docs', 'Jadwalkan ulang survei', 'Perbarui daftar form survei'], true).build());
+    .requireValueInList(['Buat ulang PDF', 'Jadwalkan ulang survei', 'Perbarui daftar form survei'], true).build());
   sh.getRange(2, KOLOM.indexOf('Jadwal survei') + 1, 999, 1).setNumberFormat('ddd, dd mmm yyyy HH:mm');
   sh.getRange(2, KOLOM.indexOf('Tanggal masuk') + 1, 999, 1).setNumberFormat('dd mmm yyyy HH:mm');
 
@@ -490,7 +490,7 @@ function prosesHasilSurvei_(baris, s) {
   MailApp.sendEmail(pengaturan_()['Email mitra'],
     (masalah.length ? '[Perlu dicek ulang] ' : '') + 'Laporan ' + nomor + ' - ' + nama + ' siap diperiksa',
     (masalah.length ? 'Isian yang bertentangan:\n- ' + masalah.join('\n- ') + '\n\nPerbaiki dengan mengisi ulang form survei, atau setujui kalau memang benar.\n\n' : '') +
-    'Laporan PDF: ' + hasil.pdf + '\nVersi Docs (bisa diedit; sesudahnya pilih Aksi "Buat ulang PDF dari Docs" di Sheet): ' + hasil.doc +
+    'Laporan PDF: ' + hasil.pdf + '\nKalau ada yang perlu diubah, perbaiki isian di Aplikasi Survei lalu kirim ulang; PDF dibuat ulang otomatis.' +
     '\n\nSesudah dibaca, centang "Disetujui" di Sheet atau tekan Setujui di Aplikasi Survei. PDF juga terlampir di email ini.',
     { attachments: [hasil.berkas.getBlob()], name: NAMA_USAHA });
   return { status: masalah.length ? STATUS.CEK_ULANG : STATUS.PERIKSA, masalah: masalah, pdf: hasil.pdf, doc: hasil.doc };
@@ -517,7 +517,8 @@ function periksaIsian_(s, paket) {
 
 // ================================ AGEN 4: PENYUSUN ================================
 
-/** jenis: 'CEK' | 'UJI' | 'KAWAL'. s = jawaban survei (objek). Mengembalikan {pdf, doc}. */
+/** jenis: 'CEK' | 'UJI' | 'KAWAL'. s = jawaban survei (objek). Mengembalikan {pdf, doc, berkas}.
+ *  PDF dibuat dari HTML (lihat laporan.gs) agar tampilannya sama dengan contoh laporan yang disepakati. */
 function agenPenyusun_(baris, s, jenis) {
   var sh = sheetKasus_(), c = kolom_(sh);
   var r = sh.getRange(baris, 1, 1, sh.getLastColumn()).getValues()[0];
@@ -526,53 +527,29 @@ function agenPenyusun_(baris, s, jenis) {
   var nomor = r[c['Nomor kasus']];
   var judul = { CEK: 'Laporan Cek Cepat', UJI: 'Laporan Uji Tuntas', KAWAL: 'Laporan Akhir Pendampingan' }[jenis];
   var namaFile = nomor + ' ' + judul + ' - ' + r[c['Nama klien']];
-
-  var salinan = DriveApp.getFileById(prop_('ID_TEMPLAT_' + jenis)).makeCopy(namaFile, folder);
-  var doc = DocumentApp.openById(salinan.getId());
-  var body = doc.getBody();
-  var k = jenis === 'CEK' ? s['Kesimpulan Cek Cepat'] : s['Kesimpulan Uji Tuntas'];
-  var isi = {
-    NOMOR: nomor, NAMA_KLIEN: r[c['Nama klien']], DESA: r[c['Desa']] || '-', KECAMATAN: r[c['Kecamatan']],
-    LUAS: r[c['Luas (m2)']] || '-', HARGA: r[c['Harga (Rp)']] ? 'Rp' + r[c['Harga (Rp)']] : '-',
-    PENJUAL: r[c['Penjual']] || '-', SURAT: r[c['Surat tanah']] || '-',
-    TGL_SURVEI: s['Tanggal survei'] ? formatTanggalForm_(s['Tanggal survei']) : '-',
-    HADIR: s['Hadir saat survei'] || '-',
-    PATOK: s['Patok batas'] || '-', PATOK_DETAIL: s.PATOK_DETAIL || '', BATAS: s['Batas dibanding keterangan penjual'] || '-',
-    TETANGGA: s['Pengakuan tetangga batas'] || '-', PENGUASAAN: s['Penguasaan tanah sekarang'] || '-',
-    KONDISI_SURAT: s['Kondisi surat tanah'] || '-', PBB: s['PBB'] || '-',
-    PERTIMBANGAN: daftar_(s['Pertimbangan hukum sederhana']) || 'Tidak ada catatan khusus.',
-    KESIMPULAN: (k || '-').toUpperCase(),
-    ALASAN: (jenis === 'CEK' ? s['Alasan kesimpulan (Cek Cepat)'] : s['Alasan kesimpulan (Uji Tuntas)']) || '-',
-    CATATAN: (jenis === 'CEK' ? s['Catatan pemeriksa (Cek Cepat)'] : s['Catatan pemeriksa (Uji Tuntas)']) || '-',
-    RIWAYAT: s['Riwayat tanah'] || '-', KET_DESA: s['Keterangan kepala desa'] || '-',
-    HUTAN: s['Kawasan hutan'] || '-', ADAT: s['Tanah adat atau marga'] || '-',
-    WARIS: s['Ahli waris dan suami/istri penjual'] || '-',
-    SYARAT: daftar_(String(s['Syarat sebelum membeli'] || '').split('\n').filter(String)) || '-',
-    SARAN: saran_(k), PEMERIKSA: conf['Nama pemeriksa'], WA_USAHA: conf['Nomor WA usaha'],
-    TGL_LAPORAN: tanggalId_(new Date()),
-    TGL_AJB: s.TGL_AJB || '-', TGL_PAJAK: s.TGL_PAJAK || '-', TGL_BALIK_NAMA: s.TGL_BALIK_NAMA || '-'
+  var harga = r[c['Harga (Rp)']];
+  var d = {
+    jenis: jenis, nomor: nomor, namaFile: namaFile, s: s || {},
+    klien: r[c['Nama klien']] || '-', penjual: r[c['Penjual']] || '-', desa: r[c['Desa']] || '-', kecamatan: r[c['Kecamatan']] || '-',
+    luas: r[c['Luas (m2)']] ? String(r[c['Luas (m2)']]) : '-',
+    harga: harga ? 'Rp' + (typeof harga === 'number' ? angkaRibuan_(harga) : harga) : '-',
+    surat: r[c['Surat tanah']] || '-', pemeriksa: conf['Nama pemeriksa'] || NAMA_PEMERIKSA, wa: conf['Nomor WA usaha'] || NOMOR_WA_USAHA,
+    tglLaporan: tanggalId_(new Date())
   };
-  Object.keys(isi).forEach(function (key) {
-    // Google Docs menolak teks kosong ("Cannot insert an empty text element"): pakai spasi.
-    var nilai = String(isi[key] == null ? '' : isi[key]).replace(/\$/g, 'S');
-    body.replaceText('\\{\\{' + key + '\\}\\}', nilai || ' ');
-  });
-  sisipkanFoto_(body, folder);
-  doc.saveAndClose();
+  var berkasPdf = pdfDariHtml_(d, folder);
 
-  // Hapus PDF lama dengan nama sama, lalu buat PDF baru
+  // Hapus PDF lama dengan nama sama, lalu simpan PDF baru
   var lama = folder.getFilesByName(namaFile + '.pdf');
   while (lama.hasNext()) lama.next().setTrashed(true);
-  var pdf = folder.createFile(salinan.getAs('application/pdf').setName(namaFile + '.pdf'));
-  // Hapus versi Docs lama (kecuali yang baru)
-  var docsLama = folder.getFilesByName(namaFile);
-  while (docsLama.hasNext()) { var f = docsLama.next(); if (f.getId() !== salinan.getId()) f.setTrashed(true); }
+  var pdf = folder.createFile(berkasPdf);
 
   sh.getRange(baris, c['Laporan PDF'] + 1).setValue(pdf.getUrl());
-  sh.getRange(baris, c['Laporan Docs'] + 1).setValue(salinan.getUrl());
+  sh.getRange(baris, c['Laporan Docs'] + 1).setValue('');
   sh.getRange(baris, c['Jenis laporan'] + 1).setValue(jenis === 'KAWAL' ? 'Akhir' : 'Awal');
-  return { pdf: pdf.getUrl(), doc: salinan.getUrl(), berkas: pdf };
+  return { pdf: pdf.getUrl(), doc: '', berkas: pdf };
 }
+
+function angkaRibuan_(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 
 function sisipkanFoto_(body, folder) {
   var tanda = body.findText('\\{\\{FOTO\\}\\}');
@@ -618,7 +595,7 @@ function saatSheetDiedit(e) {
   if (kol === c['Aksi'] && e.range.getValue()) {
     var aksi = e.range.getValue();
     e.range.setValue('');
-    if (aksi === 'Buat ulang PDF dari Docs') aksiBuatUlangPdf_(baris);
+    if (/^Buat ulang PDF/.test(aksi)) aksiBuatUlangPdf_(baris);
     if (aksi === 'Jadwalkan ulang survei') aksiJadwalUlang_(baris);
     if (aksi === 'Perbarui daftar form survei') { perbaruiDaftarKasus(); catat_(baris, 'Daftar form survei diperbarui.'); }
     return;
@@ -698,7 +675,7 @@ function selesaikanTahapKawal_(baris, tahap, tanggal) {
   sh.getRange(baris, c['Kirim WA'] + 1).setValue('');
   sh.getRange(baris, c['Status'] + 1).setValue(STATUS.PERIKSA);
   MailApp.sendEmail(pengaturan_()['Email mitra'], 'Laporan akhir Kawal ' + r[c['Nomor kasus']] + ' siap diperiksa',
-    'Laporan PDF: ' + h.pdf + '\nDocs: ' + h.doc + '\n\nSesudah dibaca, centang "Disetujui" di Sheet atau tekan Setujui di Aplikasi Survei. PDF juga terlampir di email ini.',
+    'Laporan PDF: ' + h.pdf + '\n\nSesudah dibaca, centang "Disetujui" di Sheet atau tekan Setujui di Aplikasi Survei. PDF juga terlampir di email ini.',
     { attachments: [h.berkas.getBlob()], name: NAMA_USAHA });
   return { laporanAkhir: true, pdf: h.pdf };
 }
@@ -716,18 +693,19 @@ function buatTahapKawal_(r, c) {
 
 function aksiBuatUlangPdf_(baris) {
   var sh = sheetKasus_(), c = kolom_(sh);
-  var docUrl = sh.getRange(baris, c['Laporan Docs'] + 1).getValue();
-  if (!docUrl) { catat_(baris, 'Belum ada laporan Docs untuk dibuat ulang.'); return; }
-  var file = DriveApp.getFileById(idDariUrl_(docUrl));
-  var folder = file.getParents().next();
-  var lama = folder.getFilesByName(file.getName() + '.pdf');
-  while (lama.hasNext()) lama.next().setTrashed(true);
-  var pdf = folder.createFile(file.getAs('application/pdf').setName(file.getName() + '.pdf'));
-  sh.getRange(baris, c['Laporan PDF'] + 1).setValue(pdf.getUrl());
+  var r = sh.getRange(baris, 1, 1, sh.getLastColumn()).getValues()[0];
+  var s = surveiTerakhir_(r[c['Nomor kasus']]);
+  if (!s) { catat_(baris, 'Belum ada isian survei untuk membuat PDF.'); return; }
+  var jenis = r[c['Jenis laporan']] === 'Akhir' ? 'KAWAL' : (s['Paket kasus ini'] === 'Cek Cepat' ? 'CEK' : 'UJI');
+  if (jenis === 'KAWAL') {
+    var catatan = String(r[c['Catatan sistem']] || '');
+    s.TGL_AJB = tglTahap_(catatan, 'Kawal: akta PPAT'); s.TGL_PAJAK = tglTahap_(catatan, 'Kawal: pajak'); s.TGL_BALIK_NAMA = tglTahap_(catatan, 'Kawal: balik nama');
+  }
+  agenPenyusun_(baris, s, jenis);
   sh.getRange(baris, c['Disetujui'] + 1).setValue(false);
   sh.getRange(baris, c['Kirim WA'] + 1).setValue('');
   sh.getRange(baris, c['Status'] + 1).setValue(STATUS.PERIKSA);
-  catat_(baris, 'PDF dibuat ulang dari Docs ' + formatTgl_(new Date()));
+  catat_(baris, 'PDF dibuat ulang ' + formatTgl_(new Date()));
 }
 
 function aksiJadwalUlang_(baris) {

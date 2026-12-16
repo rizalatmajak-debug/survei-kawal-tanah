@@ -30,7 +30,7 @@ Di repo ini: **Settings → Pages → Build and deployment → Source: Deploy fr
 ## Uji
 Butuh Node.js. Dari folder `uji/`:
 - `node jalan.js`: 32 pemeriksaan orkestrator (simulasi Apps Script).
-- `TAMBAH=../apps-script/aplikasi-survei.gs node jalan-aplikasi.js`: 37 pemeriksaan server aplikasi.
+- `node jalan-aplikasi.js`: 37 pemeriksaan server aplikasi.
 - `uji-github.js`: alur di Chrome lewat fetch dan service worker (butuh Playwright).
 
-Belum diuji di akun Google sungguhan. Uji pertama sebaiknya dengan satu kasus contoh.
+Laporan PDF dibuat dari HTML (`apps-script/laporan.gs`) dengan gaya contoh laporan: kop ungu gelap, logo K, kotak kesimpulan berwarna per paket.
