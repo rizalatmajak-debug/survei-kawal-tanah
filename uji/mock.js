@@ -16,7 +16,7 @@ Sheet.prototype={getName(){return this.name},setName(n){this.name=n;return this}
  getRange(a,b,nr,nc){if(typeof a==='string'){if(a==='D1')return this.getRange(1,4,1,1);if(a==='A2:B30')return this.getRange(2,1,29,2);}return new Range(this,a,b,nr||1,nc||1)},
  getLastRow(){return this.data.length},getLastColumn(){return Math.max(0,...this.data.map(r=>r.length))},
  getDataRange(){return this.getRange(1,1,this.getLastRow(),this.getLastColumn())},
- appendRow(v){this.data.push(v.slice())},setFrozenRows(){},setFrozenColumns(){},setColumnWidth(){}};
+ appendRow(v){this.data.push(v.slice())},deleteRow(r){this.data.splice(r-1,1)},setFrozenRows(){},setFrozenColumns(){},setColumnWidth(){}};
 function Range(sh,r,c,nr,nc){Object.assign(this,{sh,r,c,nr,nc})}
 const chain=['setFontWeight','setBackground','setFontColor','setWrap','setDataValidation','setNumberFormat'];
 Range.prototype={getValues(){this.sh._ensure(this.r+this.nr-1,this.c+this.nc-1);return this.sh.data.slice(this.r-1,this.r-1+this.nr).map(row=>row.slice(this.c-1,this.c-1+this.nc))},
@@ -58,9 +58,10 @@ function Para(arr,i){const self={setText(t){arr[i]=t;return self},asParagraph(){
 function Body(arr){const b={_a:arr,setMarginTop(){return b},setMarginBottom(){return b},setMarginLeft(){return b},setMarginRight(){return b},
  getParagraphs(){if(!arr.length)arr.push('');return [Para(arr,0)]},appendParagraph(t){arr.push(t);return Para(arr,arr.length-1)},appendHorizontalRule(){arr.push('---')},
  appendTable(rows){rows.forEach(r=>arr.push(r.join(' | ')));const t={setBorderColor(){},getNumRows(){return rows.length},getCell(){const c={setWidth(){return c},setBackgroundColor(){return c},editAsText(){const e={setBold(){return e},setFontSize(){return e}};return e}};return c}};return t},
- replaceText(pat,val){const key=pat.replace(/\\/g,'');for(let i=0;i<arr.length;i++)arr[i]=arr[i].split(key).join(val)},
+ replaceText(pat,val){if(val==='')throw new Error('Cannot insert an empty text element.');const key=pat.replace(/\\/g,'');for(let i=0;i<arr.length;i++)arr[i]=arr[i].split(key).join(val)},
  findText(pat){const key=pat.replace(/\\/g,'');const i=arr.findIndex(x=>x.includes(key));return i<0?null:{getElement(){return Para(arr,i)}}},
- getChildIndex(p){return p._i},insertParagraph(i,t){arr.splice(i,0,t);return Para(arr,i)}};return b}
+ getChildIndex(p){return p._i},insertParagraph(i,t){if(t==='')throw new Error('Cannot insert an empty text element.');arr.splice(i,0,t);return Para(arr,i)},
+ insertImage(i,bl){arr.splice(i,0,'[IMG '+bl.img+']');return {getWidth(){return 4000},getHeight(){return 3000},setWidth(){},setHeight(){}}}};return b}
 const DocumentApp={ParagraphHeading:{HEADING1:1,HEADING2:2},ElementType:{TABLE:'TABLE'},
  create(n){const f=new File(n,'doc',null,[]);docs[f.id]=f.content;return {getId(){return f.id},getBody(){return Body(docs[f.id])},saveAndClose(){}}},
  openById(id){return {getBody(){return Body(docs[id])},saveAndClose(){}}}};

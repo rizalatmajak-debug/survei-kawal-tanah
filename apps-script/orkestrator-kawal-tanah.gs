@@ -553,7 +553,9 @@ function agenPenyusun_(baris, s, jenis) {
     TGL_AJB: s.TGL_AJB || '-', TGL_PAJAK: s.TGL_PAJAK || '-', TGL_BALIK_NAMA: s.TGL_BALIK_NAMA || '-'
   };
   Object.keys(isi).forEach(function (key) {
-    body.replaceText('\\{\\{' + key + '\\}\\}', String(isi[key]).replace(/\$/g, 'S'));
+    // Google Docs menolak teks kosong ("Cannot insert an empty text element"): pakai spasi.
+    var nilai = String(isi[key] == null ? '' : isi[key]).replace(/\$/g, 'S');
+    body.replaceText('\\{\\{' + key + '\\}\\}', nilai || ' ');
   });
   sisipkanFoto_(body, folder);
   doc.saveAndClose();
@@ -581,14 +583,14 @@ function sisipkanFoto_(body, folder) {
   while (it.hasNext()) { var f = it.next(); if (/^image\//.test(f.getMimeType())) foto.push(f); }
   foto.sort(function (a, b) { return a.getName().localeCompare(b.getName(), 'id', { numeric: true }); });
   foto = foto.slice(0, 8);
-  par.setText(foto.length ? '' : 'Foto belum diunggah ke folder kasus.');
+  par.setText(foto.length ? 'Foto diambil petugas di lokasi pada hari survei.' : 'Foto belum diunggah ke folder kasus.');
   foto.forEach(function (f, i) {
-    var p = body.insertParagraph(idx + 1 + i * 2, '');
+    // Jangan menyisipkan paragraf kosong (Google Docs menolaknya); sisipkan gambar langsung.
     try {
-      var img = p.appendInlineImage(f.getBlob());
+      var img = body.insertImage(idx + 1 + i * 2, f.getBlob());
       var w = img.getWidth(), h = img.getHeight(), lebar = 420;
       if (w > lebar) { img.setWidth(lebar); img.setHeight(Math.round(h * lebar / w)); }
-    } catch (e) { p.setText('(Foto ' + f.getName() + ' tidak bisa disisipkan; terlalu besar)'); }
+    } catch (e) { body.insertParagraph(idx + 1 + i * 2, '(Foto ' + f.getName() + ' tidak bisa disisipkan; terlalu besar)'); }
     body.insertParagraph(idx + 2 + i * 2, 'Foto ' + (i + 1) + ': ' + f.getName().replace(/\.[^.]+$/, '')).setItalic(true).setFontSize(9);
   });
 }

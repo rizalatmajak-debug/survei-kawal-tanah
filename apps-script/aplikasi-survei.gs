@@ -261,7 +261,9 @@ function apiKirimSurvei(pin, nomor, s, uid) {
     tab.appendRow([new Date(), nomor, JSON.stringify(simpan), uid || '', '']);
     var barisTab = tab.getLastRow();
 
-    var hasil = prosesHasilSurvei_(baris, simpan);
+    var hasil;
+    try { hasil = prosesHasilSurvei_(baris, simpan); }
+    catch (err) { tab.deleteRow(barisTab); throw err; }  // gagal: isian tetap di HP, boleh kirim ulang
     tab.getRange(barisTab, 5).setValue(JSON.stringify(hasil));
     hasil.detail = detailKasus_(nomor);
     return hasil;
