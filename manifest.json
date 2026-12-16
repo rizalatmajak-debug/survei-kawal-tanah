@@ -1,0 +1,17 @@
+{
+  "name": "Survei Kawal Tanah",
+  "short_name": "Survei KT",
+  "description": "Aplikasi survei lapangan petugas Kawal Tanah",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08081A",
+  "theme_color": "#08081A",
+  "lang": "id",
+  "icons": [
+    { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

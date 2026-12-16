@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08081A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,300;1,400&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08081A;--ink:#0C0B22;--merah:#E8452C;--putih:#fff;
+  --t1:rgba(255,255,255,.92);--t2:rgba(255,255,255,.66);--t3:rgba(255,255,255,.42);
+  --kartu:rgba(255,255,255,.055);--garis:rgba(255,255,255,.12);--garis2:rgba(255,255,255,.22);
+  --biru1:#9EE6FF;--biru2:#43B3E6;--hijau1:#8CF7A0;--hijau2:#2DBE57;--peach1:#FFC9AE;--peach2:#E08C68;
+  --kuning:#FFD166;--r:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{font-family:'Archivo',system-ui,sans-serif;color:var(--t1);min-height:100vh;font-size:16px;line-height:1.4;
+  background:radial-gradient(700px 520px at 10% 0%,#2B2170 0%,rgba(43,33,112,0) 70%),radial-gradient(600px 500px at 100% 60%,#1B2C5E 0%,rgba(27,44,94,0) 70%),var(--bg);
+  background-attachment:fixed;padding-bottom:110px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:inherit}
+.mono{font-family:'JetBrains Mono',monospace}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;background:rgba(8,8,26,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--garis)}
+.top .wrap{display:flex;align-items:center;gap:12px;height:62px}
+.merk{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.merk b{display:block;font-weight:900;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.merk small{display:block;font-size:12px;color:var(--t2);font-style:italic;font-weight:300}
+.ikon-btn{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--kartu);border:1px solid var(--garis)}
+.sinyal{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:7px 11px;border-radius:999px;background:var(--kartu);border:1px solid var(--garis);white-space:nowrap}
+.sinyal i{width:8px;height:8px;border-radius:50%;background:var(--hijau2);box-shadow:0 0 10px var(--hijau2)}
+.sinyal.mati i{background:var(--merah);box-shadow:0 0 10px var(--merah)}
+
+/* teks */
+h1{font-size:34px;line-height:1.02;font-weight:900;letter-spacing:-.02em;margin:22px 0 6px}
+h1 i{font-weight:300;font-style:italic}
+h1 b{text-transform:uppercase}
+.lead{color:var(--t2);font-size:15px}
+.kelompok{margin:26px 0 10px;font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--t2);display:flex;align-items:center;gap:8px}
+.kelompok span{background:var(--merah);color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;letter-spacing:0}
+
+/* kartu kasus */
+.kasus{display:block;width:100%;text-align:left;position:relative;background:var(--kartu);border:1px solid var(--garis);border-radius:var(--r);padding:14px 16px 14px 20px;margin-bottom:10px;overflow:hidden}
+.kasus::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,var(--c1),var(--c2))}
+.kasus .b1{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.kasus .nama{font-size:19px;font-weight:800;margin:4px 0 2px}
+.kasus .tempat{font-size:14px;color:var(--t2)}
+.kasus .b3{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.p-cek{--c1:var(--biru1);--c2:var(--biru2)} .p-uji{--c1:var(--hijau1);--c2:var(--hijau2)} .p-kawal{--c1:var(--peach1);--c2:var(--peach2)} .p-x{--c1:#9CA2B4;--c2:#5D6275}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--garis);white-space:nowrap}
+.chip.paket{background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--ink);border:0}
+.chip.merah{background:var(--merah);border-color:var(--merah);color:#fff}
+.chip.kuning{background:rgba(255,209,102,.16);border-color:rgba(255,209,102,.5);color:var(--kuning)}
+.chip.hijau{background:rgba(45,190,87,.16);border-color:rgba(45,190,87,.5);color:var(--hijau1)}
+
+/* panel */
+.panel{scroll-margin-top:118px;background:var(--kartu);border:1px solid var(--garis);border-radius:22px;padding:18px;margin:14px 0}
+.panel h2{font-size:20px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.panel h2 .no{font-family:'JetBrains Mono';font-size:12px;color:var(--ink);background:#fff;border-radius:8px;padding:3px 7px}
+.panel h2 .ok{margin-left:auto;font-size:12px}
+.panel .ket{font-size:13px;color:var(--t2);margin-top:4px}
+.info{display:grid;grid-template-columns:118px 1fr;gap:6px 12px;font-size:14px;margin-top:12px}
+.info dt{color:var(--t3)}
+.info dd{color:var(--t1);word-break:break-word}
+.aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:16px;font-weight:800;font-size:15px;background:rgba(255,255,255,.08);border:1px solid var(--garis2);text-decoration:none}
+.btn.putih{background:#fff;color:var(--ink);border-color:#fff}
+.btn.merah{background:var(--merah);border-color:var(--merah);color:#fff}
+.btn.wa{background:#25D366;border-color:#25D366;color:#06291A}
+.btn.kecil{min-height:38px;padding:0 12px;font-size:13px;border-radius:12px}
+.btn.penuh{width:100%}
+.btn:disabled{opacity:.4}
+
+/* pertanyaan */
+.tanya{margin-top:18px}
+.tanya>label,.tanya>.judul{display:block;font-weight:800;font-size:15px;margin-bottom:8px}
+.tanya>.judul small,.tanya>label small{font-weight:400;color:var(--t3);font-size:12px;margin-left:4px}
+.wajib::after{content:" *";color:var(--merah)}
+.pilih{display:flex;flex-direction:column;gap:7px}
+.pilih.baris{flex-direction:row;flex-wrap:wrap}
+.opsi{text-align:left;padding:13px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--garis);font-size:15px;line-height:1.3;display:flex;gap:10px;align-items:flex-start}
+.opsi::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--garis2);margin-top:1px}
+.opsi.kotak::before{border-radius:6px}
+.opsi.on{background:rgba(232,69,44,.16);border-color:var(--merah);color:#fff}
+.opsi.on::before{border-color:var(--merah);background:var(--merah);box-shadow:inset 0 0 0 3px #2a1530}
+.opsi .sar{margin-left:auto;font-size:11px;font-weight:800;color:var(--kuning);white-space:nowrap}
+.pilih.baris .opsi{flex:1 1 auto;justify-content:center;font-weight:700}
+.pilih.baris .opsi::before{display:none}
+.pilih.tiga{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:6px;margin-top:10px}
+.pilih.tiga .opsi{justify-content:center;font-weight:700;padding:12px 6px;font-size:14px}
+.pilih.tiga .opsi::before{display:none}
+input.isi,textarea.isi,select.isi{width:100%;padding:13px 14px;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid var(--garis2);font-size:16px;outline:none}
+textarea.isi{min-height:92px;resize:vertical}
+input.isi:focus,textarea.isi:focus{border-color:var(--merah)}
+input[type=date].isi{color-scheme:dark}
+
+/* paket pilih */
+.paket3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.paket3 button{border-radius:16px;padding:12px 8px;font-weight:800;font-size:14px;line-height:1.15;background:rgba(255,255,255,.05);border:1px solid var(--garis);min-height:64px}
+.paket3 button.on{background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--ink);border:0;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+
+/* navigasi bagian */
+.navbag{position:sticky;top:62px;z-index:15;background:rgba(8,8,26,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);margin:0 -16px;padding:10px 16px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.navbag::-webkit-scrollbar{display:none}
+.navbag a{flex:none;text-decoration:none;font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px solid var(--garis);background:var(--kartu);display:flex;gap:6px;align-items:center}
+.navbag a.ok{border-color:rgba(45,190,87,.6)}
+.navbag a.ok::before{content:"✓";color:var(--hijau1)}
+
+/* patok */
+.patok{border:1px solid var(--garis);border-radius:16px;padding:12px;margin-top:10px;background:rgba(0,0,0,.18)}
+.patok .kep{display:flex;gap:8px;align-items:center}
+.patok .kep select{flex:1;font-weight:800;background:transparent;border:0;font-size:16px;padding:4px 0}
+.patok .kep select option{color:#000}
+.gps{font-size:12px;color:var(--t2);margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gps .mono{color:var(--t1)}
+.ringkas{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);font-size:14px}
+.ringkas b{color:#fff}
+
+/* foto */
+.foto{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.foto .th{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;background:#1a1a33;border:1px solid var(--garis)}
+.foto .th img{width:100%;height:100%;object-fit:cover;display:block}
+.foto .th i{position:absolute;right:4px;bottom:4px;font-style:normal;font-size:10px;font-weight:800;padding:2px 5px;border-radius:6px;background:rgba(8,8,26,.85)}
+.foto .th.antre i{color:var(--kuning)} .foto .th.ok i{color:var(--hijau1)} .foto .th.galat i{color:var(--merah)}
+.foto .drive{font-size:12px;color:var(--t2);padding:6px 10px;border-radius:10px;border:1px dashed var(--garis2)}
+
+/* peringatan */
+.awas{margin-top:14px;border-radius:14px;padding:12px 14px;background:rgba(232,69,44,.14);border:1px solid rgba(232,69,44,.6);font-size:14px}
+.awas b{display:block;margin-bottom:4px}
+.awas ul{padding-left:18px}
+.catat{margin-top:12px;border-radius:14px;padding:12px 14px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.4);font-size:14px;color:#FFE6A8}
+
+/* bar bawah */
+.bawah{position:fixed;left:0;right:0;bottom:0;z-index:25;background:rgba(8,8,26,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--garis);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.bawah .wrap{display:flex;align-items:center;gap:12px}
+.bawah .st{flex:1;font-size:12px;color:var(--t2);line-height:1.35}
+.bawah .st b{color:#fff;font-size:14px}
+.bilah{height:5px;border-radius:5px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+.bilah i{display:block;height:100%;background:linear-gradient(90deg,var(--merah),#FF8A5C)}
+
+/* tahap kawal */
+.tahap{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--garis)}
+.tahap:first-of-type{border-top:0}
+.tahap .bul{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;border:2px solid var(--garis2);font-size:13px}
+.tahap.done .bul{background:var(--hijau2);border-color:var(--hijau2);color:#06291A}
+
+/* modal, toast */
+#modal{position:fixed;inset:0;z-index:50;display:none;align-items:flex-end;justify-content:center;background:rgba(3,3,12,.66)}
+#modal.on{display:flex}
+#modal .kotak{width:100%;max-width:640px;background:#121130;border:1px solid var(--garis2);border-radius:24px 24px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+#modal h3{font-size:21px;font-weight:900;margin-bottom:8px}
+#modal p{color:var(--t2);font-size:15px}
+#modal .aksi{flex-direction:column}
+#modal img.besar{width:100%;border-radius:14px;margin:6px 0}
+#toast{position:fixed;left:50%;top:74px;transform:translateX(-50%) translateY(-16px);z-index:60;max-width:90vw;background:#fff;color:var(--ink);font-weight:700;font-size:14px;padding:12px 16px;border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s}
+#toast.on{opacity:1;transform:translateX(-50%)}
+#toast.galat{background:var(--merah);color:#fff}
+#sibuk{position:fixed;inset:0;z-index:70;display:none;place-items:center;background:rgba(3,3,12,.7);text-align:center;padding:30px}
+#sibuk.on{display:grid}
+#sibuk .pt{width:46px;height:46px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:var(--merah);animation:putar 0.9s linear infinite;margin:0 auto 14px}
+@keyframes putar{to{transform:rotate(360deg)}}
+
+/* masuk */
+.masuk{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:40px 24px}
+.masuk h1{font-size:44px}
+.masuk .logo-besar{width:78px;height:78px;border-radius:22px;background:#fff;display:grid;place-items:center;margin-bottom:20px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.masuk #pin{font-family:'JetBrains Mono';font-size:28px;letter-spacing:.4em;text-align:center;margin:12px 0 12px}
+.masuk #server{margin-top:22px;font-size:14px}
+.masuk label.kecilket{display:block;margin-top:14px}
+.kosong{text-align:center;color:var(--t2);padding:50px 20px;border:1px dashed var(--garis2);border-radius:22px;margin-top:20px}
+.detail summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--t2);margin-top:12px;list-style:none}
+.detail summary::before{content:"▸ "}
+.detail[open] summary::before{content:"▾ "}
+.kecilket{font-size:12px;color:var(--t3);margin-top:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"><div class="kotak" id="modalIsi"></div></div>
+<div id="toast"></div>
+<div id="sibuk"><div><div class="pt"></div><div id="sibukTeks">Memuat…</div></div></div>
+<input type="file" id="kamera" accept="image/*" capture="environment" hidden>
+<input type="file" id="galeri" accept="image/*" multiple hidden>
+
+<script>
+'use strict';
+/* =====================================================================
+   SURVEI KAWAL TANAH – aplikasi HP mitra lapangan
+   Data: Sheet "Pelacak Kasus" lewat google.script.run (aplikasi-survei.gs)
+   Draf isian disimpan di HP (localStorage), foto di HP (IndexedDB) sampai terunggah.
+   ===================================================================== */
+
+const LOGO = (w, gelap) => `<svg width="${w}" height="${w}" viewBox="0 0 200 200" aria-hidden="true">
+  <g transform="translate(100 96) scale(.92) skewX(-10) translate(-100 -100)">
+  <rect x="52" y="34" width="34" height="28" fill="#E8452C"/>
+  <rect x="52" y="62" width="34" height="96" fill="${gelap ? '#0C0B22' : '#fff'}"/>
+  <polygon points="86,104 128,58 166,58 114,114" fill="${gelap ? '#0C0B22' : '#fff'}"/>
+  <polygon points="100,104 166,158 126,158 86,124" fill="${gelap ? '#0C0B22' : '#fff'}"/></g>
+  <line x1="50" y1="168" x2="136" y2="168" stroke="${gelap ? '#0C0B22' : '#fff'}" stroke-width="6" stroke-dasharray="11 8"/>
+  <circle cx="150" cy="168" r="8" fill="#E8452C"/></svg>`;
+
+const SUDUT = ['Utara', 'Timur laut', 'Timur', 'Tenggara', 'Selatan', 'Barat daya', 'Barat', 'Barat laut'];
+const LABEL_LOKASI = ['Jalan masuk', 'Kondisi tanah', 'Bangunan atau tanaman', 'Batas dengan tetangga', 'Lainnya'];
+const LABEL_DOK = ['Sertipikat atau surat tanah', 'Bukti PBB', 'KTP penjual', 'Surat riwayat', 'Lainnya'];
+const MAKS_FOTO_LAPORAN = 8;
+
+const S = {
+  pin: baca('kt_pin', ''), meta: baca('kt_meta', null), daftar: baca('kt_daftar', []),
+  nomor: null, kasus: null, draf: null, layar: 'masuk', isiUlang: false
+};
+
+/* ---------------- pembantu ---------------- */
+function $(s, el) { return (el || document).querySelector(s); }
+function $$(s, el) { return Array.from((el || document).querySelectorAll(s)); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function baca(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function simpan(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Memori HP penuh: draf tidak tersimpan', true); } }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function tglJkt(d) { return isNaN(d) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d); }
+function hariIni() { return tglJkt(new Date()); }
+function fmtJadwal(iso) {
+  if (!iso) return '';
+  const d = new Date(iso); if (isNaN(d)) return iso;
+  return d.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\./g, ':').replace(/,/g, ' ·').replace(/(\d{2}):(\d{2})$/, '$1.$2');
+}
+function kelasPaket(p) { return p === 'Cek Cepat' ? 'p-cek' : p === 'Uji Tuntas' ? 'p-uji' : p === 'Kawal' ? 'p-kawal' : 'p-x'; }
+function namaPaket(p) { return p === 'Kawal' ? 'Kawal sampai Balik Nama' : p === 'Uji Tuntas' ? 'Uji Tuntas Lengkap' : p || 'Paket belum dipilih'; }
+function galatJaringan(e) { return /NetworkError|HTTP 0|Failed to fetch|network|tersambung/i.test(String(e && e.message || e)); }
+
+/* Dua cara jalan:
+   1. Dibuka dari URL Apps Script  -> memakai google.script.run.
+   2. Dibuka dari GitHub Pages     -> memakai fetch ke URL aplikasi web (/exec), lewat doPost. */
+const MODE_APPS_SCRIPT = !!(window.google && google.script && google.script.run);
+(function () {
+  const q = new URLSearchParams(location.search).get('server');
+  if (q) { simpan('kt_server', q); history.replaceState(null, '', location.pathname); }
+})();
+S.server = baca('kt_server', '');
+function api(fn, ...a) {
+  if (MODE_APPS_SCRIPT) return new Promise((res, rej) => {
+    google.script.run.withSuccessHandler(res)
+      .withFailureHandler(e => rej(new Error(String(e && e.message || e).replace(/^(Exception|Error):\s*/, ''))))[fn](S.pin, ...a);
+  });
+  return (async () => {
+    if (!S.server) throw new Error('Alamat server belum diisi');
+    let r;
+    try {
+      r = await fetch(S.server, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: [S.pin, ...a] }) });
+    } catch (e) { throw new Error('NetworkError: tidak tersambung ke server'); }
+    let o; try { o = await r.json(); } catch (e) { throw new Error('Jawaban server tidak terbaca. Periksa alamat server (harus berakhiran /exec) dan akses "Siapa saja".'); }
+    if (o.err) throw new Error(o.err);
+    return o.ok;
+  })();
+}
+if (!MODE_APPS_SCRIPT) {
+  // Versi GitHub Pages: bisa dipasang seperti aplikasi dan tetap terbuka tanpa sinyal
+  const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.appendChild(l);
+  const ic = document.createElement('link'); ic.rel = 'apple-touch-icon'; ic.href = 'ikon-192.png'; document.head.appendChild(ic);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+let tToast;
+function toast(m, galat) { const t = $('#toast'); t.textContent = m; t.className = 'on' + (galat ? ' galat' : ''); clearTimeout(tToast); tToast = setTimeout(() => t.className = '', 3200); }
+function sibuk(m) { $('#sibukTeks').textContent = m || ''; $('#sibuk').classList.toggle('on', !!m); }
+
+let modalSelesai = null;
+function modal(html, tombol) {
+  $('#modalIsi').innerHTML = html + '<div class="aksi">' + (tombol || [{ t: 'Tutup', v: null }]).map((b, i) =>
+    b.href ? `<a class="btn penuh ${b.k || ''}" href="${esc(b.href)}" ${b.unduh ? `download="${esc(b.unduh)}"` : 'target="_blank" rel="noopener"'} data-mi="${i}">${b.t}</a>`
+      : `<button class="btn penuh ${b.k || ''}" data-mi="${i}">${b.t}</button>`).join('') + '</div>';
+  $('#modal').classList.add('on');
+  return new Promise(res => {
+    modalSelesai = res;
+    $$('#modalIsi [data-mi]').forEach(el => el.addEventListener('click', () => { const b = tombol ? tombol[+el.dataset.mi] : { v: null }; tutupModal(b.v); }));
+  });
+}
+function tutupModal(v) { $('#modal').classList.remove('on'); if (modalSelesai) { const f = modalSelesai; modalSelesai = null; f(v); } }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') tutupModal(null); });
+
+/* ---------------- penyimpanan foto di HP (IndexedDB, cadangan: memori) ---------------- */
+const mem = new Map(); let idbOk = !!window.indexedDB, dbP = null;
+function bukaDb() {
+  if (!dbP) dbP = new Promise((res, rej) => {
+    const r = indexedDB.open('kawal-tanah', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('foto', { keyPath: 'uid' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbP;
+}
+function minta(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function toko(mode) { const db = await bukaDb(); return db.transaction('foto', mode).objectStore('foto'); }
+async function fotoPut(rec) { mem.set(rec.uid, rec); if (idbOk) try { await minta((await toko('readwrite')).put(rec)); } catch (e) { idbOk = false; } }
+async function fotoMuat() { if (idbOk) try { (await minta((await toko('readonly')).getAll())).forEach(r => mem.set(r.uid, r)); } catch (e) { idbOk = false; } }
+async function fotoHapusLokal(u) { mem.delete(u); if (idbOk) try { await minta((await toko('readwrite')).delete(u)); } catch (e) { idbOk = false; } }
+function fotoKasus(nomor, ref) { return [...mem.values()].filter(f => f.nomor === nomor && (!ref || f.ref === ref || (ref.endsWith('*') && f.ref.startsWith(ref.slice(0, -1))))).sort((a, b) => a.waktu - b.waktu); }
+function antreKasus(nomor) { return [...mem.values()].filter(f => (!nomor || f.nomor === nomor) && f.status !== 'ok').length; }
+
+/* ---------------- antrean unggah ---------------- */
+let unggahJalan = false;
+async function prosesAntrean() {
+  if (unggahJalan || !S.pin) return;
+  unggahJalan = true;
+  try {
+    const daftar = [...mem.values()].filter(f => f.status !== 'ok').sort((a, b) => a.waktu - b.waktu);
+    for (const f of daftar) {
+      if (!navigator.onLine) break;
+      try {
+        const h = await api('apiUnggahFoto', f.nomor, { uid: f.uid, label: f.label, jenis: f.jenis, b64: f.b64, mime: 'image/jpeg' });
+        f.status = 'ok'; f.fileId = h.id; f.nama = h.nama; delete f.b64; delete f.galat;
+      } catch (e) {
+        f.status = 'galat'; f.galat = e.message;
+        await fotoPut(f); perbaruiThumb(f); perbaruiIndikator();
+        if (galatJaringan(e)) break; else continue;
+      }
+      await fotoPut(f); perbaruiThumb(f); perbaruiIndikator();
+    }
+  } finally { unggahJalan = false; perbaruiIndikator(); if (S.layar === 'kasus') segarkanBawah(); }
+}
+setInterval(prosesAntrean, 20000);
+addEventListener('online', () => { perbaruiIndikator(); prosesAntrean(); if (S.layar === 'kasus') segarkanBawah(); });
+addEventListener('offline', () => { perbaruiIndikator(); if (S.layar === 'kasus') segarkanBawah(); });
+
+function perbaruiIndikator() {
+  const el = $('#sinyal'); if (!el) return;
+  const n = antreKasus();
+  el.className = 'sinyal' + (navigator.onLine ? '' : ' mati');
+  el.innerHTML = `<i></i>${navigator.onLine ? 'Online' : 'Tanpa sinyal'}${n ? ' · ' + n + ' foto antre' : ''}`;
+}
+function perbaruiThumb(f) {
+  const el = document.querySelector(`.th[data-uid="${f.uid}"]`); if (!el) return;
+  el.className = 'th ' + f.status; el.querySelector('i').textContent = labelStatus(f);
+}
+function labelStatus(f) { return f.status === 'ok' ? '✓ Drive' : f.status === 'galat' ? 'ulang' : 'antre'; }
+
+/* ---------------- GPS & kamera ---------------- */
+function gpsTerbaik(ms) {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia di HP ini'));
+    let terbaik = null, selesai = false;
+    const akhiri = () => { if (selesai) return; selesai = true; navigator.geolocation.clearWatch(id); terbaik ? res(terbaik) : rej(new Error('GPS belum dapat sinyal. Coba di tempat terbuka.')); };
+    const id = navigator.geolocation.watchPosition(p => {
+      const g = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy };
+      if (!terbaik || g.akurasi < terbaik.akurasi) terbaik = g;
+      if (g.akurasi <= 6) akhiri();
+    }, e => { if (e.code === 1) { selesai = true; navigator.geolocation.clearWatch(id); rej(new Error('Izin lokasi ditolak. Izinkan lokasi untuk browser ini.')); } },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: ms || 20000 });
+    setTimeout(akhiri, ms || 15000);
+  });
+}
+
+let tungguFoto = null;
+function ambilFoto(o) {
+  tungguFoto = Object.assign({}, o, { gpsP: o.gps ? gpsTerbaik(12000).catch(() => null) : null });
+  const inp = o.galeri ? $('#galeri') : $('#kamera');
+  inp.value = ''; inp.click();
+}
+$('#kamera').addEventListener('change', e => olahBerkas([...e.target.files]));
+$('#galeri').addEventListener('change', e => olahBerkas([...e.target.files]));
+
+async function olahBerkas(files) {
+  const t = tungguFoto; if (!t || !files.length) return;
+  sibuk('Menyiapkan foto…');
+  try {
+    const pos = t.gpsP ? await t.gpsP : null;
+    for (const file of files) {
+      const waktu = new Date();
+      const baris2 = waktu.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) +
+        (pos ? '  ·  ' + pos.lat.toFixed(6) + ', ' + pos.lng.toFixed(6) + ' ±' + Math.round(pos.akurasi) + ' m' : '');
+      const { b64, thumb } = await kecilkan(file, [S.nomor + '  ·  ' + t.label, baris2]);
+      const rec = { uid: uid(), nomor: S.nomor, jenis: t.jenis, label: t.label, ref: t.ref, b64, thumb, status: 'antre', waktu: Date.now() };
+      if (pos) Object.assign(rec, pos);
+      await fotoPut(rec);
+      if (t.ref.startsWith('titik:') && pos) {
+        const ti = S.draf.titik.find(x => 'titik:' + x.id === t.ref);
+        if (ti && (ti.lat == null || pos.akurasi < (ti.akurasi || 1e9))) Object.assign(ti, pos), simpanDraf();
+      }
+    }
+  } catch (e) { toast(e.message || 'Foto gagal diproses', true); }
+  sibuk('');
+  if (S.layar === 'kasus') renderKasus(true);
+  prosesAntrean();
+}
+
+function muatGambar(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), i = new Image();
+    i.onload = () => { res(i); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+    i.onerror = () => rej(new Error('Foto tidak bisa dibaca')); i.src = u;
+  });
+}
+async function kecilkan(file, teks) {
+  const img = await muatGambar(file);
+  let w = img.naturalWidth, h = img.naturalHeight; const k = Math.min(1, 1600 / Math.max(w, h));
+  w = Math.round(w * k); h = Math.round(h * k);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  // cap waktu, nomor kasus, dan GPS di bagian bawah foto
+  const tb = Math.max(46, Math.round(h * 0.085)), fs = Math.round(tb * 0.3);
+  g.fillStyle = 'rgba(8,8,26,.72)'; g.fillRect(0, h - tb, w, tb);
+  g.fillStyle = '#E8452C'; g.fillRect(0, h - tb, Math.round(fs * 0.5), tb);
+  g.fillStyle = '#fff'; g.font = `800 ${fs}px Archivo, sans-serif`; g.textBaseline = 'middle';
+  g.fillText(teks[0], fs * 1.2, h - tb * 0.68, w - fs * 2);
+  g.font = `500 ${Math.round(fs * 0.86)}px 'JetBrains Mono', monospace`; g.fillStyle = 'rgba(255,255,255,.85)';
+  g.fillText(teks[1], fs * 1.2, h - tb * 0.28, w - fs * 2);
+  const b64 = cv.toDataURL('image/jpeg', 0.8).split(',')[1];
+  const tw = 480, th = Math.round(h * tw / w), c2 = document.createElement('canvas'); c2.width = tw; c2.height = th;
+  c2.getContext('2d').drawImage(cv, 0, 0, tw, th);
+  return { b64, thumb: c2.toDataURL('image/jpeg', 0.7) };
+}
+
+/* ---------------- logika survei (sama dengan orkestrator) ---------------- */
+function kesimpulanPatok(titik) {
+  if (!titik.length || titik.some(t => !t.status)) return '';
+  const ada = titik.filter(t => t.status === 'Ada').length;
+  return ada === 0 ? 'Tidak ada patok' : ada === titik.length ? 'Ada di semua sudut' : 'Ada sebagian';
+}
+function luasGps(titik) {
+  const p = titik.filter(t => typeof t.lat === 'number');
+  if (p.length < 3) return 0;
+  const lat0 = p.reduce((a, t) => a + t.lat, 0) / p.length * Math.PI / 180;
+  const xy = p.map(t => [t.lng * 111320 * Math.cos(lat0), t.lat * 110574]);
+  let s = 0; for (let i = 0; i < xy.length; i++) { const j = (i + 1) % xy.length; s += xy[i][0] * xy[j][1] - xy[j][0] * xy[i][1]; }
+  return Math.abs(s) / 2;
+}
+function isian() {
+  const d = S.draf, j = Object.assign({}, d.jawab);
+  j['Paket kasus ini'] = d.paket;
+  j['Patok batas'] = kesimpulanPatok(d.titik);
+  j['Titik patok'] = d.titik.map(t => ({ sudut: t.sudut, status: t.status, lat: t.lat, lng: t.lng, akurasi: t.akurasi, catatan: t.catatan || '' }));
+  return j;
+}
+function periksaIsian(s) {
+  const m = [], paket = s['Paket kasus ini'];
+  const k = paket === 'Cek Cepat' ? s['Kesimpulan Cek Cepat'] : s['Kesimpulan Uji Tuntas'];
+  const positif = k === 'Lanjut' || k === 'Aman';
+  if (positif && s['Patok batas'] === 'Tidak ada patok') m.push(`Patok tidak ada, tetapi kesimpulan "${k}"`);
+  if (positif && s['Batas dibanding keterangan penjual'] === 'Ada selisih') m.push(`Batas berselisih, tetapi kesimpulan "${k}"`);
+  if (positif && s['Pengakuan tetangga batas'] === 'Ada yang keberatan') m.push(`Ada tetangga keberatan, tetapi kesimpulan "${k}"`);
+  if (positif && /pihak lain/.test(s['Penguasaan tanah sekarang'] || '')) m.push(`Tanah dikuasai pihak lain, tetapi kesimpulan "${k}"`);
+  if (positif && /Tidak ada surat|tidak cocok/.test(s['Kondisi surat tanah'] || '')) m.push(`Surat bermasalah, tetapi kesimpulan "${k}"`);
+  if (paket !== 'Cek Cepat') {
+    if (k === 'Aman' && s['Kawasan hutan'] === 'Di dalam kawasan hutan') m.push('Tanah di dalam kawasan hutan, tetapi kesimpulan "Aman"');
+    if (k === 'Aman' && /belum ada persetujuan/.test(s['Tanah adat atau marga'] || '')) m.push('Tanah adat/marga belum disetujui, tetapi kesimpulan "Aman"');
+    if (k === 'Aman' && s['Keterangan kepala desa'] === 'Ada catatan sengketa') m.push('Ada catatan sengketa dari desa, tetapi kesimpulan "Aman"');
+  }
+  return m;
+}
+/** Pertimbangan yang disarankan dari jawaban (aturan tetap, tanpa AI). Mitra tetap memutuskan. */
+function saranPertimbangan(s) {
+  const P = S.meta.pertimbangan, cari = re => P.find(x => re.test(x)), o = new Set();
+  const tambah = x => x && o.add(x);
+  if (s.PBB === 'Atas nama penjual dan lunas') tambah(cari(/^PBB atas nama penjual/));
+  if (s.PBB === 'Atas nama orang lain') tambah(cari(/^PBB masih atas nama orang lain/));
+  if (s.PBB === 'Ada tunggakan') tambah(cari(/tunggakan PBB/));
+  if (s['Batas dibanding keterangan penjual'] === 'Ada selisih' || /Tidak ada|sebagian/.test(s['Patok batas'] || '')) tambah(cari(/pengukuran ulang/));
+  if (/pihak lain/.test(s['Penguasaan tanah sekarang'] || '')) tambah(cari(/dikuasai atau digarap/));
+  if (/Surat keterangan tanah/.test(s['Kondisi surat tanah'] || '')) tambah(cari(/^Belum sertipikat/));
+  if (s['Ahli waris dan suami/istri penjual'] === 'Sebagian belum setuju') tambah(cari(/ahli waris/));
+  const bahaya = o.size > (s.PBB === 'Atas nama penjual dan lunas' ? 1 : 0) || /Tidak ada surat|tidak cocok/.test(s['Kondisi surat tanah'] || '');
+  if (bahaya) tambah(cari(/^Jangan membayar uang muka/));
+  return [...o];
+}
+function daftarWajib(s) {
+  const w = [['Tanggal survei', 'lokasi'], ['Patok batas', 'lokasi'], ['Batas dibanding keterangan penjual', 'lokasi'], ['Pengakuan tetangga batas', 'lokasi'],
+    ['Penguasaan tanah sekarang', 'lokasi'], ['Kondisi surat tanah', 'surat'], ['PBB', 'surat'], ['Paket kasus ini', 'paket']];
+  if (s['Paket kasus ini'] === 'Cek Cepat') w.push(['Kesimpulan Cek Cepat', 'simpul'], ['Alasan kesimpulan (Cek Cepat)', 'simpul']);
+  else if (s['Paket kasus ini']) {
+    w.push(['Riwayat tanah', 'riwayat'], ['Keterangan kepala desa', 'riwayat'], ['Kawasan hutan', 'riwayat'], ['Tanah adat atau marga', 'riwayat'],
+      ['Ahli waris dan suami/istri penjual', 'riwayat'], ['Kesimpulan Uji Tuntas', 'simpul'], ['Alasan kesimpulan (Uji Tuntas)', 'simpul']);
+    if (s['Kesimpulan Uji Tuntas'] === 'Aman dengan syarat') w.push(['Syarat sebelum membeli', 'simpul']);
+  }
+  return w.map(([k, bag]) => ({ k, bag, ok: !!String(s[k] || '').trim() }));
+}
+
+/* ---------------- draf ---------------- */
+function drafBaru(k) {
+  const lama = k.surveiLama || {};
+  const d = {
+    paket: ['Cek Cepat', 'Uji Tuntas', 'Kawal'].includes(lama['Paket kasus ini']) ? lama['Paket kasus ini'] : ['Cek Cepat', 'Uji Tuntas', 'Kawal'].includes(k.Paket) ? k.Paket : '',
+    jawab: { 'Tanggal survei': hariIni(), 'Hadir saat survei': '', 'Pertimbangan hukum sederhana': [] },
+    titik: [], uidKirim: uid(), dibuat: Date.now()
+  };
+  Object.keys(lama).forEach(x => { if (!['Nomor kasus', 'Titik patok', 'Paket kasus ini', 'Patok batas', 'PATOK_DETAIL', 'TGL_AJB', 'TGL_PAJAK', 'TGL_BALIK_NAMA'].includes(x)) d.jawab[x] = lama[x]; });
+  if (lama['Tanggal survei']) d.jawab['Tanggal survei'] = String(lama['Tanggal survei']).slice(0, 10);
+  d.jawab['Pertimbangan hukum sederhana'] = [].concat(lama['Pertimbangan hukum sederhana'] || []);
+  d.titik = (lama['Titik patok'] || []).map(t => Object.assign({ id: uid() }, t));
+  if (!d.titik.length) d.titik = ['Utara', 'Timur', 'Selatan', 'Barat'].map(s => ({ id: uid(), sudut: s, status: '' }));
+  return d;
+}
+let tSimpan;
+function simpanDraf() { S.draf.diubah = Date.now(); clearTimeout(tSimpan); tSimpan = setTimeout(() => simpan('kt_draf_' + S.nomor, S.draf), 250); }
+
+/* ---------------- layar: masuk ---------------- */
+function renderMasuk(pesan) {
+  S.layar = 'masuk';
+  $('#app').innerHTML = `<div class="masuk wrap">
+    <div class="logo-besar">${LOGO(64, true)}</div>
+    <h1><i>Survei</i><br><b>Lapangan</b></h1>
+    <p class="lead">Aplikasi petugas Kawal Tanah. PIN ada di tab Pengaturan pada Sheet Pelacak Kasus.</p>
+    ${MODE_APPS_SCRIPT ? '' : `<label class="kecilket" for="server">Alamat server (URL aplikasi web Apps Script, berakhiran /exec). Cukup diisi sekali.</label><input class="isi" id="server" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.server)}" style="margin-top:6px">`}
+    <input class="isi" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••••">
+    ${pesan ? `<div class="awas">${esc(pesan)}</div>` : ''}
+    <button class="btn putih penuh" id="masukBtn" style="margin-top:14px">Masuk</button>
+  </div>`;
+  const go = async () => {
+    S.pin = $('#pin').value.trim(); if (!S.pin) return;
+    if (!MODE_APPS_SCRIPT) { S.server = $('#server').value.trim(); if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(S.server)) { renderMasuk('Alamat server harus diawali https://script.google.com/ dan berakhiran /exec'); return; } simpan('kt_server', S.server); }
+    sibuk('Memeriksa PIN…');
+    try { S.meta = await api('apiMasuk'); simpan('kt_pin', S.pin); simpan('kt_meta', S.meta); sibuk(''); await muatDaftar(true); }
+    catch (e) { sibuk(''); S.pin = ''; renderMasuk(e.message); }
+  };
+  $('#masukBtn').onclick = go; $('#pin').onkeydown = e => { if (e.key === 'Enter') go(); };
+  setTimeout(() => $('#pin') && $('#pin').focus(), 100);
+}
+
+/* ---------------- layar: beranda ---------------- */
+function kepala(kiri) {
+  return `<div class="top"><div class="wrap">${kiri}<span id="sinyal" class="sinyal"></span></div></div>`;
+}
+async function muatDaftar(tampil) {
+  if (tampil) renderBeranda();
+  try {
+    S.daftar = await api('apiDaftarKasus'); simpan('kt_daftar', S.daftar);
+    if (S.layar === 'beranda') renderBeranda();
+  } catch (e) {
+    if (/PIN/.test(e.message)) { keluar(e.message); return; }
+    if (S.layar === 'beranda') toast(galatJaringan(e) ? 'Tanpa sinyal: memakai daftar terakhir' : e.message, !galatJaringan(e));
+  }
+}
+function renderBeranda() {
+  S.layar = 'beranda'; S.nomor = null;
+  const hi = hariIni(), st = (S.meta && S.meta.status) || {};
+  const g = { hari: [], tindak: [], datang: [], kawal: [], lain: [] };
+  [...S.daftar].sort((a, b) => (a.jadwal || 'z').localeCompare(b.jadwal || 'z')).forEach(k => {
+    if ([st.CEK_ULANG, st.PERIKSA, st.SIAP].includes(k.status)) g.tindak.push(k);
+    else if (k.status === st.KAWAL) g.kawal.push(k);
+    else if (k.jadwal && tglJkt(new Date(k.jadwal)) === hi) g.hari.push(k);
+    else if (k.jadwal && tglJkt(new Date(k.jadwal)) > hi) g.datang.push(k);
+    else g.lain.push(k);
+  });
+  const kartu = k => {
+    const draf = baca('kt_draf_' + k.nomor, null), n = antreKasus(k.nomor);
+    return `<button class="kasus ${kelasPaket(k.paket)}" data-buka="${esc(k.nomor)}">
+      <div class="b1"><span class="mono">${esc(k.nomor)}</span>${k.jadwal ? '· ' + esc(fmtJadwal(k.jadwal)) : ''}</div>
+      <div class="nama">${esc(k.nama)}</div>
+      <div class="tempat">${k.desa ? 'Desa ' + esc(k.desa) + ', ' : ''}Kec. ${esc(k.kecamatan)}</div>
+      <div class="b3"><span class="chip paket">${esc(namaPaket(k.paket))}</span><span class="chip">${esc(k.status)}</span>
+      ${k.mendesak ? '<span class="chip merah">MENDESAK</span>' : ''}${draf ? '<span class="chip kuning">Draf di HP</span>' : ''}${n ? `<span class="chip kuning">${n} foto antre</span>` : ''}</div></button>`;
+  };
+  const blok = (judul, l) => l.length ? `<div class="kelompok">${judul}<span>${l.length}</span></div>` + l.map(kartu).join('') : '';
+  $('#app').innerHTML = kepala(`<div class="merk">${LOGO(38)}<div><b>Kawal Tanah</b><small>Survei lapangan</small></div></div>
+      <button class="ikon-btn" id="segar" aria-label="Muat ulang">⟳</button>`) +
+    `<div class="wrap"><h1><i>Jadwal</i> <b>survei</b></h1>
+      <p class="lead">${new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      ${blok('Survei hari ini', g.hari)}${blok('Perlu tindakan', g.tindak)}${blok('Akan datang', g.datang)}${blok('Kawal berjalan', g.kawal)}${blok('Lainnya', g.lain)}
+      ${S.daftar.length ? '' : '<div class="kosong">Belum ada kasus aktif.<br>Kasus baru muncul setelah klien mengisi formulir.</div>'}
+      <div class="aksi" style="margin-top:30px"><button class="btn kecil" id="keluar">Keluar dari HP ini</button></div>
+      <p class="kecilket">Draf isian dan foto disimpan di HP ini sampai terkirim. Jangan hapus data browser sebelum semua foto berstatus ✓ Drive.</p></div>`;
+  perbaruiIndikator();
+  $('#segar').onclick = () => { muatDaftar(false); prosesAntrean(); toast('Memuat ulang…'); };
+  $('#keluar').onclick = async () => {
+    const n = antreKasus();
+    const v = await modal(`<h3>Keluar dari HP ini?</h3><p>PIN dihapus dari HP ini.${n ? ' <b>Masih ada ' + n + ' foto yang belum terunggah.</b> Foto itu tetap tersimpan dan terunggah setelah masuk lagi.' : ''}</p>`,
+      [{ t: 'Keluar', v: 1, k: 'merah' }, { t: 'Batal', v: 0 }]);
+    if (v) keluar();
+  };
+  $$('[data-buka]').forEach(b => b.onclick = () => bukaKasus(b.dataset.buka));
+}
+function keluar(pesan) { localStorage.removeItem('kt_pin'); S.pin = ''; renderMasuk(pesan); }
+
+/* ---------------- layar: kasus ---------------- */
+async function bukaKasus(nomor) {
+  S.nomor = nomor; S.isiUlang = false;
+  S.kasus = baca('kt_kasus_' + nomor, null);
+  if (S.kasus) siapkanDraf(), renderKasus();
+  else sibuk('Membuka kasus…');
+  try {
+    S.kasus = await api('apiDetailKasus', nomor); simpan('kt_kasus_' + nomor, S.kasus);
+    sibuk(''); siapkanDraf(); if (S.nomor === nomor) renderKasus(true);
+  } catch (e) {
+    sibuk('');
+    if (!S.kasus) { toast(galatJaringan(e) ? 'Tanpa sinyal dan kasus ini belum pernah dibuka di HP ini' : e.message, true); renderBeranda(); }
+    else toast('Tanpa sinyal: memakai data terakhir', false);
+  }
+  window.scrollTo(0, 0);
+}
+function siapkanDraf() {
+  S.draf = baca('kt_draf_' + S.nomor, null) || drafBaru(S.kasus);
+}
+
+function renderKasus(pertahankanGulir) {
+  S.layar = 'kasus';
+  const y = window.scrollY, k = S.kasus, d = S.draf, st = S.meta.status;
+  const bisaSurvei = [st.BARU, st.TERJADWAL, st.DISURVEI, st.CEK_ULANG].includes(k.Status) || S.isiUlang;
+  const s = isian();
+  $('#app').innerHTML = kepala(`<button class="ikon-btn" id="kembali" aria-label="Kembali">←</button>
+      <div class="merk"><div><b class="mono" style="letter-spacing:0">${esc(k['Nomor kasus'])}</b><small>${esc(k.Status)}</small></div></div>`) +
+    `<div class="wrap">${htmlInfo(k)}${htmlLaporan(k)}${htmlKawal(k)}
+     ${bisaSurvei ? htmlSurvei(k, d, s) : [st.PERIKSA, st.SIAP].includes(k.Status) ? `<button class="btn penuh" id="isiUlang" style="margin-top:8px">Isi ulang hasil survei</button>` : ''}
+    </div>` + (bisaSurvei ? '<div class="bawah"><div class="wrap" id="bawah"></div></div>' : '');
+  perbaruiIndikator();
+  $('#kembali').onclick = () => { renderBeranda(); muatDaftar(false); window.scrollTo(0, 0); };
+  if ($('#isiUlang')) $('#isiUlang').onclick = () => { S.isiUlang = true; renderKasus(true); setTimeout(() => location.hash = '#bag-paket', 50); };
+  pasangAksi();
+  if (bisaSurvei) segarkanBawah();
+  if (pertahankanGulir) window.scrollTo(0, y);
+}
+
+function htmlInfo(k) {
+  const baris = (a, b) => b ? `<dt>${a}</dt><dd>${esc(b)}</dd>` : '';
+  const maps = k['Tautan Maps'] && /^https?:/.test(k['Tautan Maps']) ? k['Tautan Maps'] :
+    'https://www.google.com/maps/search/' + encodeURIComponent((k.Desa ? 'Desa ' + k.Desa + ', ' : '') + 'Kecamatan ' + k.Kecamatan + ', Humbang Hasundutan');
+  const mendesak = /^MENDESAK/.test(k.Ringkasan || '');
+  return `<div class="panel ${kelasPaket(S.draf && S.draf.paket || k.Paket)}">
+    <div class="b3" style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip paket">${esc(namaPaket(k.Paket))}</span>${mendesak ? '<span class="chip merah">MENDESAK</span>' : ''}
+      ${k['Jadwal survei'] ? `<span class="chip">${esc(fmtJadwal(k['Jadwal survei']))}</span>` : ''}</div>
+    <h2 style="margin-top:10px;font-size:26px">${esc(k['Nama klien'])}</h2>
+    <div class="ket">${k.Desa ? 'Desa ' + esc(k.Desa) + ', ' : ''}Kec. ${esc(k.Kecamatan)} · ${esc(k.Domisili || '')}</div>
+    <div class="aksi">
+      <a class="btn putih" href="${esc(maps)}" target="_blank" rel="noopener">📍 Peta</a>
+      <a class="btn wa" href="${esc(k.waChat)}" target="_blank" rel="noopener">WA klien</a>
+      <a class="btn" href="${esc(k['Folder kasus'])}" target="_blank" rel="noopener">Folder</a>
+    </div>
+    <details class="detail"><summary>Data dari formulir klien</summary>
+      <dl class="info">${baris('Penjual', k.Penjual)}${baris('Surat (kata penjual)', k['Surat tanah'])}${baris('Luas', k['Luas (m2)'] ? k['Luas (m2)'] + ' m²' : '')}
+      ${baris('Harga', k['Harga (Rp)'] ? 'Rp' + k['Harga (Rp)'] : '')}${baris('Rencana', k['Rencana transaksi'])}${baris('Uang muka', k['Sudah bayar DP'])}
+      ${baris('Ke lokasi', k['Bisa ke lokasi'])}${baris('Khawatir', k.Kekhawatiran)}${baris('Dokumen kurang', k['Dokumen kurang'])}</dl>
+      <p class="kecilket" style="margin-top:12px">${esc(k.Ringkasan)}</p>
+    </details></div>`;
+}
+
+function htmlLaporan(k) {
+  const st = S.meta.status;
+  if (![st.CEK_ULANG, st.PERIKSA, st.SIAP].includes(k.Status) || !k['Laporan PDF']) return '';
+  const catatan = String(k['Catatan sistem'] || '').split('\n').filter(x => /PERLU DICEK/.test(x)).pop();
+  const masalah = k.Status === st.CEK_ULANG && catatan ? catatan.split('PERLU DICEK:')[1].split(';').map(x => x.trim()).filter(Boolean) : [];
+  const akhir = k['Jenis laporan'] === 'Akhir';
+  return `<div class="panel" id="panelLaporan">
+    <h2>${akhir ? 'Laporan akhir' : 'Laporan'} <span class="chip ok ${k.Status === st.SIAP ? 'hijau' : k.Status === st.CEK_ULANG ? 'merah' : 'kuning'}">${esc(k.Status)}</span></h2>
+    ${masalah.length ? `<div class="awas"><b>Sistem menemukan isian yang bertentangan</b><ul>${masalah.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+       <div style="margin-top:6px">Perbaiki isian di bawah lalu kirim ulang, atau setujui kalau memang sudah benar.</div></div>` : ''}
+    <div class="ket" style="margin-top:8px">${k.Status === st.SIAP ? 'Sudah disetujui. Kirim pesan ke klien, lampirkan PDF, lalu tandai terkirim.' : 'Baca PDF dulu sebelum menyetujui. Kalau ada kalimat yang perlu diubah, edit di Docs lalu pilih Aksi "Buat ulang PDF dari Docs" di Sheet.'}</div>
+    <div class="aksi">
+      <a class="btn putih" href="${esc(k['Laporan PDF'])}" target="_blank" rel="noopener">Buka PDF</a>
+      <a class="btn" href="${esc(k['Laporan Docs'])}" target="_blank" rel="noopener">Edit di Docs</a>
+    </div>
+    ${k.Status !== st.SIAP ? `<button class="btn merah penuh" data-aksi="setujui" style="margin-top:10px">Setujui laporan</button>` : `
+      <div class="aksi" style="flex-direction:column">
+        ${k.kirimWa ? `<a class="btn wa penuh" href="${esc(k.kirimWa)}" target="_blank" rel="noopener">1 · Kirim pesan WA ke klien</a>` : ''}
+        <button class="btn putih penuh" data-aksi="bagikan">2 · Bagikan PDF ke WA</button>
+        <button class="btn penuh" data-aksi="terkirim">3 · Tandai terkirim</button>
+      </div>`}
+  </div>`;
+}
+
+function htmlKawal(k) {
+  const st = S.meta.status;
+  if (k.Status !== st.KAWAL) return '';
+  const nama = { 'Kawal: akta PPAT': 'Tanda tangan akta jual beli di PPAT', 'Kawal: pajak': 'Pembayaran pajak (BPHTB dan PPh)', 'Kawal: balik nama': 'Pendaftaran balik nama' };
+  return `<div class="panel p-kawal"><h2>Tahap pendampingan</h2>
+    <div class="ket">Tandai tiap tahap saat selesai. Setelah ketiganya selesai, laporan akhir dibuat otomatis.</div>
+    ${S.meta.tahapKawal.map((t, i) => {
+      const done = k.tahap && k.tahap[t], foto = fotoKasus(k['Nomor kasus'], 'kawal:' + t);
+      return `<div class="tahap ${done ? 'done' : ''}"><div class="bul">${done ? '✓' : i + 1}</div><div style="flex:1">
+        <b>${nama[t]}</b>
+        ${done ? '<div class="ket">Selesai</div>' : `
+          <div style="display:flex;gap:8px;margin-top:8px"><input class="isi" type="date" value="${hariIni()}" data-tgl="${esc(t)}" style="flex:1">
+          <button class="btn kecil" data-foto-kawal="${esc(t)}">📷 Bukti</button></div>
+          ${htmlThumb(foto)}
+          <button class="btn putih penuh kecil" style="margin-top:8px" data-tahap="${esc(t)}">Tandai selesai</button>`}
+      </div></div>`;
+    }).join('')}
+    <p class="kecilket">Foto bukti disimpan di subfolder "Bukti Kawal" dan tidak masuk laporan.</p></div>`;
+}
+
+function htmlThumb(list) {
+  if (!list.length) return '';
+  return `<div class="foto">${list.map(f => `<button class="th ${f.status}" data-uid="${f.uid}"><img src="${f.thumb}" alt=""><i>${labelStatus(f)}</i></button>`).join('')}</div>`;
+}
+
+function opsi(k, pilihan, nilai, baris) {
+  return `<div class="pilih ${baris ? 'baris' : ''}" data-k="${esc(k)}">${pilihan.map(p =>
+    `<button class="opsi ${p === nilai ? 'on' : ''}" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>`;
+}
+function tanya(k, isi, wajib, ket) {
+  return `<div class="tanya"><div class="judul ${wajib ? 'wajib' : ''}">${esc(k)}${ket ? `<small>${esc(ket)}</small>` : ''}</div>${isi}</div>`;
+}
+
+function htmlSurvei(k, d, s) {
+  const P = S.meta.pilihan, j = d.jawab, cc = d.paket === 'Cek Cepat', ut = d.paket === 'Uji Tuntas' || d.paket === 'Kawal';
+  const wajib = daftarWajib(s), okBag = b => wajib.filter(w => w.bag === b).every(w => w.ok);
+  const ps = kesimpulanPatok(d.titik), luas = luasGps(d.titik);
+  const klaim = Number(String(k['Luas (m2)'] || '').replace(/[^0-9,]/g, '').replace(',', '.'));
+  const selisih = luas && klaim ? Math.abs(luas - klaim) / klaim : 0;
+  const saran = saranPertimbangan(s), dipilih = j['Pertimbangan hukum sederhana'] || [];
+  const masalah = periksaIsian(s);
+  const fotoLokasi = fotoKasus(k['Nomor kasus'], 'lokasi');
+  const dikenal = new Set(fotoKasus(k['Nomor kasus']).map(f => f.fileId).filter(Boolean));
+  const dariDrive = (k.foto || []).filter(f => !dikenal.has(f.id));
+  const nav = [['paket', 'Paket', !!d.paket], ['lokasi', 'Patok & lokasi', okBag('lokasi')], ['surat', 'Surat & PBB', okBag('surat')]]
+    .concat(ut ? [['riwayat', 'Riwayat & status', okBag('riwayat')]] : []).concat([['simpul', 'Kesimpulan', okBag('simpul') && !!d.paket]]);
+
+  return `<div class="navbag">${nav.map(([id, t, ok]) => `<a href="#bag-${id}" class="${ok ? 'ok' : ''}">${t}</a>`).join('')}</div>
+
+  <div class="panel" id="bag-paket"><h2><span class="no">0</span> Paket kasus ini</h2>
+    <div class="ket">Isian menyesuaikan paket. Cek patok ada di semua paket.</div>
+    <div class="paket3">${['Cek Cepat', 'Uji Tuntas', 'Kawal'].map(p => `<button class="${kelasPaket(p)} ${d.paket === p ? 'on' : ''}" data-paket="${p}">${namaPaket(p)}</button>`).join('')}</div>
+    ${k.Paket && k.Paket !== d.paket && d.paket && ['Cek Cepat', 'Uji Tuntas', 'Kawal'].includes(k.Paket) ? `<div class="catat">Klien memilih <b>${esc(namaPaket(k.Paket))}</b> di formulir. Pastikan perubahan paket sudah disepakati.</div>` : ''}
+  </div>
+
+  <div class="panel" id="bag-lokasi"><h2><span class="no">1</span> Cek tanah dan patok<span class="ok">${okBag('lokasi') ? '<span class="chip hijau">Lengkap</span>' : ''}</span></h2>
+    <div class="ket">Datangi tiap sudut berurutan keliling tanah. Foto patoknya; titik GPS terekam bersama foto.</div>
+    ${d.titik.map(t => {
+      const foto = fotoKasus(k['Nomor kasus'], 'titik:' + t.id);
+      return `<div class="patok" data-titik="${t.id}">
+        <div class="kep"><select data-sudut="${t.id}">${[...new Set(SUDUT.concat([t.sudut]))].map(x => `<option ${x === t.sudut ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+          <button class="btn kecil" data-hapus-titik="${t.id}" aria-label="Hapus sudut">✕</button></div>
+        <div class="pilih tiga" data-titik-status="${t.id}">${['Ada', 'Rusak/bergeser', 'Tidak ada'].map(x => `<button class="opsi ${t.status === x ? 'on' : ''}" data-v="${x}">${x}</button>`).join('')}</div>
+        <div class="gps">${typeof t.lat === 'number' ? `📍 <span class="mono">${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}</span> ±${Math.round(t.akurasi || 0)} m` : 'Belum ada titik GPS'}</div>
+        <div class="aksi" style="margin-top:8px"><button class="btn putih kecil" data-foto-titik="${t.id}">📷 Foto patok</button>
+          <button class="btn kecil" data-gps-titik="${t.id}">Rekam GPS saja</button></div>
+        ${htmlThumb(foto)}
+        <input class="isi" style="margin-top:8px;font-size:14px;padding:10px 12px" placeholder="Catatan sudut ini (opsional)" data-titik-catatan="${t.id}" value="${esc(t.catatan || '')}">
+      </div>`;
+    }).join('')}
+    <button class="btn penuh" data-aksi="tambahTitik" style="margin-top:10px">+ Tambah sudut</button>
+    <div class="ringkas">Patok batas: <b>${ps || 'tandai status semua sudut'}</b>
+      ${luas ? `<br>Luas dari titik GPS: <b>± ${Math.round(luas).toLocaleString('id-ID')} m²</b>${klaim ? ` (kata penjual ${klaim.toLocaleString('id-ID')} m²)` : ''}` : ''}
+      ${selisih > 0.25 ? `<div class="catat">Luas GPS berbeda ${Math.round(selisih * 100)}% dari keterangan penjual. GPS HP bisa meleset beberapa meter; kalau selisih tetap besar, pertimbangkan pengukuran ulang.</div>` : ''}</div>
+    ${tanya('Batas dibanding keterangan penjual', opsi('Batas dibanding keterangan penjual', P['Batas dibanding keterangan penjual'], j['Batas dibanding keterangan penjual']), 1)}
+    ${tanya('Pengakuan tetangga batas', opsi('Pengakuan tetangga batas', P['Pengakuan tetangga batas'], j['Pengakuan tetangga batas']), 1)}
+    ${tanya('Penguasaan tanah sekarang', opsi('Penguasaan tanah sekarang', P['Penguasaan tanah sekarang'], j['Penguasaan tanah sekarang']), 1)}
+    <div class="tanya"><div class="judul">Foto lokasi<small>jalan, kondisi tanah, bangunan</small></div>
+      <div class="pilih baris">${LABEL_LOKASI.map(x => `<button class="opsi" data-foto-lokasi="${esc(x)}">📷 ${esc(x)}</button>`).join('')}</div>
+      ${htmlThumb(fotoLokasi)}
+      ${dariDrive.length ? `<div class="foto">${dariDrive.map(f => `<span class="drive">Drive: ${esc(f.nama)}</span>`).join('')}</div>` : ''}
+      <p class="kecilket">${MAKS_FOTO_LAPORAN} foto pertama masuk laporan: foto patok dulu, lalu foto lokasi.</p></div>
+    ${tanya('Tanggal survei', `<input class="isi" type="date" data-teks="Tanggal survei" value="${esc(j['Tanggal survei'] || '')}">`, 1)}
+    ${tanya('Hadir saat survei', `<input class="isi" data-teks="Hadir saat survei" placeholder="Contoh: penjual, klien lewat video call, tetangga sebelah utara" value="${esc(j['Hadir saat survei'] || '')}">`)}
+  </div>
+
+  <div class="panel" id="bag-surat"><h2><span class="no">2</span> Surat dan PBB<span class="ok">${okBag('surat') ? '<span class="chip hijau">Lengkap</span>' : ''}</span></h2>
+    ${tanya('Kondisi surat tanah', opsi('Kondisi surat tanah', P['Kondisi surat tanah'], j['Kondisi surat tanah']), 1)}
+    ${tanya('PBB', opsi('PBB', P.PBB, j.PBB), 1)}
+    <div class="tanya"><div class="judul">Foto dokumen<small>disimpan di folder, tidak masuk laporan</small></div>
+      <select class="isi" id="labelDok">${LABEL_DOK.map(x => `<option ${x === d.labelDok ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <div class="aksi" style="margin-top:8px"><button class="btn putih kecil" data-foto-dok="kamera">📷 Kamera</button><button class="btn kecil" data-foto-dok="galeri">🖼 Dari galeri / WA</button></div>
+      ${htmlThumb(fotoKasus(k['Nomor kasus'], 'dokumen'))}
+      ${k.jumlahDokumen ? `<p class="kecilket">${k.jumlahDokumen} foto dokumen sudah ada di Drive.</p>` : ''}</div>
+  </div>
+
+  ${ut ? `<div class="panel" id="bag-riwayat"><h2><span class="no">3</span> Riwayat dan status tanah<span class="ok">${okBag('riwayat') ? '<span class="chip hijau">Lengkap</span>' : ''}</span></h2>
+    <div class="ket">Khusus Uji Tuntas dan Kawal.</div>
+    ${tanya('Riwayat tanah', `<textarea class="isi" data-teks="Riwayat tanah" placeholder="Dari siapa ke siapa, tahun, dan dasar suratnya">${esc(j['Riwayat tanah'] || '')}</textarea>`, 1)}
+    ${tanya('Keterangan kepala desa', opsi('Keterangan kepala desa', P['Keterangan kepala desa'], j['Keterangan kepala desa']), 1)}
+    ${tanya('Kawasan hutan', opsi('Kawasan hutan', P['Kawasan hutan'], j['Kawasan hutan']), 1)}
+    ${tanya('Tanah adat atau marga', opsi('Tanah adat atau marga', P['Tanah adat atau marga'], j['Tanah adat atau marga']), 1)}
+    ${tanya('Ahli waris dan suami/istri penjual', opsi('Ahli waris dan suami/istri penjual', P['Ahli waris dan suami/istri penjual'], j['Ahli waris dan suami/istri penjual']), 1)}
+  </div>` : ''}
+
+  <div class="panel" id="bag-simpul"><h2><span class="no">${ut ? 4 : 3}</span> Pertimbangan dan kesimpulan</h2>
+    ${!d.paket ? '<div class="catat">Pilih paket dulu di bagian 0.</div>' : ''}
+    <div class="tanya"><div class="judul">Pertimbangan hukum sederhana<small>muncul di laporan apa adanya</small></div>
+      ${saran.some(x => !dipilih.includes(x)) ? `<button class="btn kecil" data-aksi="pakaiSaran" style="margin-bottom:8px">Centang yang disarankan (${saran.filter(x => !dipilih.includes(x)).length})</button>` : ''}
+      <div class="pilih" data-cek="Pertimbangan hukum sederhana">${S.meta.pertimbangan.map(p =>
+        `<button class="opsi kotak ${dipilih.includes(p) ? 'on' : ''}" data-v="${esc(p)}"><span>${esc(p)}</span>${saran.includes(p) && !dipilih.includes(p) ? '<span class="sar">disarankan</span>' : ''}</button>`).join('')}</div></div>
+    ${cc ? tanya('Kesimpulan Cek Cepat', opsi('Kesimpulan Cek Cepat', P['Kesimpulan Cek Cepat'], j['Kesimpulan Cek Cepat'], 1), 1) +
+      tanya('Alasan kesimpulan (Cek Cepat)', `<textarea class="isi" data-teks="Alasan kesimpulan (Cek Cepat)" placeholder="2 sampai 3 kalimat untuk klien">${esc(j['Alasan kesimpulan (Cek Cepat)'] || '')}</textarea>`, 1) +
+      tanya('Catatan pemeriksa (Cek Cepat)', `<textarea class="isi" data-teks="Catatan pemeriksa (Cek Cepat)">${esc(j['Catatan pemeriksa (Cek Cepat)'] || '')}</textarea>`) : ''}
+    ${ut ? tanya('Kesimpulan Uji Tuntas', opsi('Kesimpulan Uji Tuntas', P['Kesimpulan Uji Tuntas'], j['Kesimpulan Uji Tuntas'], 1), 1) +
+      tanya('Alasan kesimpulan (Uji Tuntas)', `<textarea class="isi" data-teks="Alasan kesimpulan (Uji Tuntas)">${esc(j['Alasan kesimpulan (Uji Tuntas)'] || '')}</textarea>`, 1) +
+      (j['Kesimpulan Uji Tuntas'] === 'Aman dengan syarat' ? tanya('Syarat sebelum membeli', `<textarea class="isi" data-teks="Syarat sebelum membeli" placeholder="Satu syarat per baris">${esc(j['Syarat sebelum membeli'] || '')}</textarea>`, 1) : '') +
+      tanya('Catatan pemeriksa (Uji Tuntas)', `<textarea class="isi" data-teks="Catatan pemeriksa (Uji Tuntas)">${esc(j['Catatan pemeriksa (Uji Tuntas)'] || '')}</textarea>`) : ''}
+    <div id="peringatan">${htmlPeringatan(masalah)}</div>
+  </div>`;
+}
+function htmlPeringatan(m) {
+  return m.length ? `<div class="awas"><b>Periksa lagi sebelum mengirim</b><ul>${m.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <div style="margin-top:6px">Kalau tetap dikirim, laporan diberi status "Perlu dicek ulang".</div></div>` : '';
+}
+
+function segarkanBawah() {
+  const el = $('#bawah'); if (!el || !S.draf) return;
+  const s = isian(), w = daftarWajib(s), ok = w.filter(x => x.ok).length;
+  const n = antreKasus(S.nomor), semua = fotoKasus(S.nomor).filter(f => f.jenis === 'lapangan').length;
+  const kurang = w.filter(x => !x.ok);
+  const siap = !kurang.length && !n && navigator.onLine;
+  el.innerHTML = `<div class="st"><b>${ok}/${w.length} isian wajib</b> · ${semua} foto lapangan${n ? ` · <span style="color:var(--kuning)">${n} antre</span>` : ''}
+      <br>${kurang.length ? 'Kurang: ' + esc(kurang[0].k) + (kurang.length > 1 ? ' +' + (kurang.length - 1) : '') : !navigator.onLine ? 'Tersimpan di HP. Kirim saat ada sinyal.' : n ? 'Menunggu foto terunggah…' : 'Siap dikirim'}
+      <div class="bilah"><i style="width:${Math.round(ok / w.length * 100)}%"></i></div></div>
+    <button class="btn merah" id="kirim" ${siap ? '' : 'disabled'}>Kirim</button>`;
+  $('#kirim').onclick = kirimSurvei;
+  $$('.navbag a').forEach(a => { const b = a.getAttribute('href').slice(5); if (b !== 'paket') a.classList.toggle('ok', w.filter(x => x.bag === b).every(x => x.ok) && (b !== 'simpul' || !!S.draf.paket)); else a.classList.toggle('ok', !!S.draf.paket); });
+  const p = $('#peringatan'); if (p) p.innerHTML = htmlPeringatan(periksaIsian(s));
+}
+
+/* ---------------- interaksi ---------------- */
+function pasangAksi() {
+  const app = $('#app'), d = S.draf;
+  app.onclick = async e => {
+    const el = e.target.closest('button, a'); if (!el) return;
+    const ds = el.dataset;
+    if (el.classList.contains('opsi') && el.parentElement.dataset.k) {
+      const k = el.parentElement.dataset.k;
+      d.jawab[k] = d.jawab[k] === ds.v ? '' : ds.v;
+      simpanDraf();
+      $$('.opsi', el.parentElement).forEach(b => b.classList.toggle('on', b.dataset.v === d.jawab[k]));
+      if (['Kesimpulan Uji Tuntas', 'PBB', 'Batas dibanding keterangan penjual', 'Penguasaan tanah sekarang', 'Kondisi surat tanah', 'Ahli waris dan suami/istri penjual'].includes(k)) renderKasus(true);
+      else segarkanBawah();
+      return;
+    }
+    if (el.classList.contains('opsi') && el.parentElement.dataset.cek) {
+      const arr = d.jawab['Pertimbangan hukum sederhana'] = d.jawab['Pertimbangan hukum sederhana'] || [];
+      const i = arr.indexOf(ds.v); i < 0 ? arr.push(ds.v) : arr.splice(i, 1);
+      // urutan mengikuti daftar baku
+      d.jawab['Pertimbangan hukum sederhana'] = S.meta.pertimbangan.filter(p => arr.includes(p));
+      simpanDraf(); renderKasus(true); return;
+    }
+    if (el.classList.contains('opsi') && el.parentElement.dataset.titikStatus) {
+      const t = d.titik.find(x => x.id === el.parentElement.dataset.titikStatus); t.status = t.status === ds.v ? '' : ds.v;
+      simpanDraf(); renderKasus(true); return;
+    }
+    if (ds.paket) { d.paket = ds.paket; simpanDraf(); renderKasus(true); return; }
+    if (ds.aksi === 'tambahTitik') {
+      const sisa = SUDUT.filter(x => !d.titik.some(t => t.sudut === x));
+      d.titik.push({ id: uid(), sudut: sisa[0] || 'Sudut ' + (d.titik.length + 1), status: '' }); simpanDraf(); renderKasus(true); return;
+    }
+    if (ds.hapusTitik) {
+      const t = d.titik.find(x => x.id === ds.hapusTitik);
+      const v = await modal(`<h3>Hapus sudut ${esc(t.sudut)}?</h3><p>Foto patok sudut ini tetap tersimpan di folder kasus.</p>`, [{ t: 'Hapus', v: 1, k: 'merah' }, { t: 'Batal', v: 0 }]);
+      if (v) { d.titik = d.titik.filter(x => x.id !== t.id); simpanDraf(); renderKasus(true); }
+      return;
+    }
+    if (ds.fotoTitik) { const t = d.titik.find(x => x.id === ds.fotoTitik); ambilFoto({ jenis: 'lapangan', label: 'Patok ' + t.sudut.toLowerCase(), ref: 'titik:' + t.id, gps: true }); return; }
+    if (ds.gpsTitik) {
+      const t = d.titik.find(x => x.id === ds.gpsTitik); sibuk('Mencari sinyal GPS… (sampai 15 detik)');
+      try { Object.assign(t, await gpsTerbaik(15000)); simpanDraf(); sibuk(''); renderKasus(true); toast('Titik GPS ' + t.sudut + ' terekam (±' + Math.round(t.akurasi) + ' m)'); }
+      catch (err) { sibuk(''); toast(err.message, true); }
+      return;
+    }
+    if (ds.fotoLokasi) { ambilFoto({ jenis: 'lapangan', label: ds.fotoLokasi, ref: 'lokasi', gps: true }); return; }
+    if (ds.fotoDok) { const lab = $('#labelDok').value; d.labelDok = lab; simpanDraf(); ambilFoto({ jenis: 'dokumen', label: lab, ref: 'dokumen', galeri: ds.fotoDok === 'galeri' }); return; }
+    if (ds.fotoKawal) { ambilFoto({ jenis: 'kawal', label: ds.fotoKawal.replace('Kawal: ', 'Bukti '), ref: 'kawal:' + ds.fotoKawal }); return; }
+    if (ds.uid) { lihatFoto(ds.uid); return; }
+    if (ds.aksi === 'pakaiSaran') {
+      const arr = d.jawab['Pertimbangan hukum sederhana'] || [], s = saranPertimbangan(isian());
+      d.jawab['Pertimbangan hukum sederhana'] = S.meta.pertimbangan.filter(p => arr.includes(p) || s.includes(p));
+      simpanDraf(); renderKasus(true); toast('Saran dicentang. Periksa lagi satu per satu.'); return;
+    }
+    if (ds.aksi === 'setujui') return setujui();
+    if (ds.aksi === 'bagikan') return bagikanPdf();
+    if (ds.aksi === 'terkirim') return terkirim();
+    if (ds.tahap) return tahapKawal(ds.tahap);
+  };
+  app.oninput = e => {
+    const el = e.target;
+    if (el.dataset.teks) { d.jawab[el.dataset.teks] = el.value; simpanDraf(); segarkanBawah(); }
+    if (el.dataset.titikCatatan) { d.titik.find(x => x.id === el.dataset.titikCatatan).catatan = el.value; simpanDraf(); }
+  };
+  app.onchange = e => {
+    const el = e.target;
+    if (el.dataset.sudut) { d.titik.find(x => x.id === el.dataset.sudut).sudut = el.value; simpanDraf(); }
+  };
+}
+
+async function lihatFoto(u) {
+  const f = mem.get(u); if (!f) return;
+  const v = await modal(`<h3>${esc(f.label)}</h3><img class="besar" src="${f.thumb}" alt="">
+    <p>${f.status === 'ok' ? 'Tersimpan di Drive sebagai "' + esc(f.nama) + '".' : f.status === 'galat' ? 'Gagal terunggah: ' + esc(f.galat || '') + '. Dicoba lagi otomatis.' : 'Menunggu sinyal untuk diunggah.'}</p>`,
+    [{ t: 'Hapus foto', v: 'hapus', k: 'merah' }, { t: 'Tutup', v: null }]);
+  if (v !== 'hapus') return;
+  try {
+    if (f.status === 'ok' && f.fileId) { sibuk('Menghapus…'); await api('apiHapusFoto', f.nomor, f.fileId); }
+    await fotoHapusLokal(u); sibuk(''); renderKasus(true); toast('Foto dihapus');
+  } catch (e) { sibuk(''); toast(e.message, true); }
+}
+
+async function kirimSurvei() {
+  const s = isian(), m = periksaIsian(s);
+  const v = await modal(`<h3>Kirim hasil survei?</h3>
+    <p>Laporan ${esc(namaPaket(s['Paket kasus ini']))} dibuat otomatis dan dikirim ke email mitra untuk diperiksa. Klien belum menerima apa pun.</p>
+    ${m.length ? htmlPeringatan(m) : ''}`, [{ t: 'Kirim sekarang', v: 1, k: 'merah' }, { t: 'Periksa lagi', v: 0 }]);
+  if (!v) return;
+  // urutan foto untuk laporan: patok (urut sudut), lalu lokasi
+  const urut = [].concat(...S.draf.titik.map(t => fotoKasus(S.nomor, 'titik:' + t.id)), fotoKasus(S.nomor, 'lokasi')).map(f => f.fileId).filter(Boolean);
+  s['Urutan foto'] = urut;
+  sibuk('Membuat laporan… (bisa sampai 1 menit)');
+  try {
+    const h = await api('apiKirimSurvei', S.nomor, s, S.draf.uidKirim);
+    S.kasus = h.detail; simpan('kt_kasus_' + S.nomor, S.kasus);
+    S.draf.uidKirim = uid(); S.draf.terkirim = Date.now(); simpan('kt_draf_' + S.nomor, S.draf);
+    S.isiUlang = false; sibuk(''); renderKasus(); window.scrollTo(0, 0);
+    await modal(`<h3>${h.masalah && h.masalah.length ? 'Terkirim, perlu dicek ulang' : 'Laporan jadi'}</h3>
+      <p>${h.masalah && h.masalah.length ? 'Ada isian yang bertentangan. Lihat panel Laporan.' : 'Laporan PDF sudah ada di folder kasus dan dikirim ke email mitra. Baca dulu, lalu tekan Setujui.'}</p>`,
+      [{ t: 'Buka PDF', href: h.pdf, k: 'putih', v: null }, { t: 'Tutup', v: null }]);
+  } catch (e) {
+    sibuk('');
+    toast(galatJaringan(e) ? 'Sinyal putus. Isian aman di HP; tekan Kirim lagi nanti.' : e.message, true);
+  }
+}
+
+async function setujui() {
+  const v = await modal('<h3>Setujui laporan?</h3><p>Pastikan PDF sudah dibaca. Sesudah disetujui, pesan WA untuk klien disiapkan.</p>', [{ t: 'Setujui', v: 1, k: 'merah' }, { t: 'Batal', v: 0 }]);
+  if (!v) return;
+  sibuk('Menyetujui…');
+  try { const h = await api('apiSetujui', S.nomor); S.kasus = h.detail; simpan('kt_kasus_' + S.nomor, S.kasus); sibuk(''); renderKasus(); window.scrollTo(0, 0); toast('Disetujui. Kirim ke klien.'); }
+  catch (e) { sibuk(''); toast(e.message, true); }
+}
+
+async function bagikanPdf() {
+  sibuk('Mengambil PDF…');
+  try {
+    const h = await api('apiAmbilPdf', S.nomor); sibuk('');
+    const bin = atob(h.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const nama = h.nama.replace(/[\\/:*?"<>|]/g, ' ') + (/\.pdf$/i.test(h.nama) ? '' : '.pdf');
+    const file = new File([u8], nama, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: nama }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(file);
+    await modal(`<h3>Lampirkan PDF di WA</h3><p>HP ini tidak bisa membagikan langsung dari aplikasi. Unduh PDF, lalu di WhatsApp tekan 📎 → Dokumen → pilih berkas <b>${esc(nama)}</b>.</p>
+      <p style="margin-top:8px">Kalau unduhan tidak jalan: tekan <b>Buka di Drive</b>, lalu di aplikasi Drive tekan ⋮ → Kirim salinan → WhatsApp.</p>`,
+      [{ t: 'Unduh PDF', href: url, unduh: nama, k: 'putih', v: null }, { t: 'Buka di Drive', href: S.kasus['Laporan PDF'], v: null }, { t: 'Tutup', v: null }]);
+  } catch (e) { sibuk(''); toast(e.message, true); }
+}
+
+async function terkirim() {
+  const v = await modal('<h3>Sudah terkirim ke klien?</h3><p>Tandai hanya setelah pesan dan PDF benar-benar terkirim di WA.</p>', [{ t: 'Ya, sudah terkirim', v: 1, k: 'merah' }, { t: 'Belum', v: 0 }]);
+  if (!v) return;
+  sibuk('Menyimpan…');
+  try {
+    const h = await api('apiTerkirim', S.nomor); S.kasus = h.detail; simpan('kt_kasus_' + S.nomor, S.kasus); sibuk('');
+    if (h.status === S.meta.status.SELESAI) { localStorage.removeItem('kt_draf_' + S.nomor); toast('Kasus selesai. Mauliate!'); renderBeranda(); muatDaftar(false); }
+    else { renderKasus(); toast('Tahap Kawal dibuat di Calendar.'); }
+  } catch (e) { sibuk(''); toast(e.message, true); }
+}
+
+async function tahapKawal(t) {
+  const tgl = ($(`[data-tgl="${t}"]`) || {}).value || hariIni();
+  if (antreKasus(S.nomor)) { toast('Tunggu foto bukti terunggah dulu', true); return; }
+  sibuk('Menyimpan tahap…');
+  try {
+    const h = await api('apiTahapKawal', S.nomor, t, tgl); S.kasus = h.detail; simpan('kt_kasus_' + S.nomor, S.kasus); sibuk(''); renderKasus(true);
+    toast(h.laporanAkhir ? 'Semua tahap selesai. Laporan akhir dibuat dan siap diperiksa.' : 'Tahap ditandai selesai.');
+  } catch (e) { sibuk(''); toast(e.message, true); }
+}
+
+/* ---------------- mulai ---------------- */
+(async function mulai() {
+  await fotoMuat();
+  if (!S.pin || !S.meta) return renderMasuk();
+  renderBeranda();
+  try { S.meta = await api('apiMasuk'); simpan('kt_meta', S.meta); }
+  catch (e) { if (/PIN/.test(e.message)) return keluar(e.message); }
+  muatDaftar(false); prosesAntrean();
+})();
+</script>
+</body>
+</html>
