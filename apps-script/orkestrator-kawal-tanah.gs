@@ -748,7 +748,7 @@ function buatTemplat_(jenis, folder) {
   var gelap = '#0C0B22', merah = '#E8452C';
 
   var p = b.getParagraphs()[0];
-  p.setText(NAMA_USAHA.toUpperCase()).setBold(true).setFontSize(18).setForegroundColor(gelap);
+  p.setText(NAMA_USAHA.toUpperCase()); p.setBold(true).setFontSize(18).setForegroundColor(gelap);
   b.appendParagraph('Pendamping Pembeli Tanah · Humbang Hasundutan · WA {{WA_USAHA}}').setFontSize(9).setForegroundColor('#666666').setBold(false);
   b.appendHorizontalRule();
   b.appendParagraph(judul).setHeading(DocumentApp.ParagraphHeading.HEADING1).setForegroundColor(merah);
