@@ -33,4 +33,4 @@ Butuh Node.js. Dari folder `uji/`:
 - `node jalan-aplikasi.js`: 37 pemeriksaan server aplikasi.
 - `uji-github.js`: alur di Chrome lewat fetch dan service worker (butuh Playwright).
 
-Laporan PDF dibuat dari HTML (`apps-script/laporan.gs`) dengan gaya contoh laporan: kop ungu gelap, logo K, kotak kesimpulan berwarna per paket.
+Laporan PDF disusun sebagai Google Docs berwarna lalu diekspor ke PDF (`apps-script/laporan.gs`) dengan gaya contoh laporan: kop ungu gelap, logo K, kotak kesimpulan berwarna per paket.

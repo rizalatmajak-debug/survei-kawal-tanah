@@ -69,12 +69,12 @@ ok(v(3,'Status')==='Perlu dicek ulang'&&/kawasan hutan/.test(v(3,'Catatan sistem
 s2['Kawasan hutan']='Di luar kawasan hutan';s2['Kesimpulan Uji Tuntas']='Aman dengan syarat';s2['Syarat sebelum membeli']='Ukur ulang\nPersetujuan istri';
 m.responses.survei.push(m.resp(s2));ctx.agenOlahData({response:m.resp(s2)});
 const isi2=m.teksHtml(m.laporanHtml(v(3,'Laporan PDF')));
-ok(v(3,'Status')==='Perlu diperiksa'&&/Riwayat dan status tanah/.test(isi2)&&/Warisan 1990/.test(isi2)&&/Syarat sebelum pembayaran\s*Ukur ulang\s*Persetujuan istri/.test(isi2),'laporan Uji Tuntas untuk Kawal');
+ok(v(3,'Status')==='Perlu diperiksa'&&/Riwayat dan status tanah/.test(isi2)&&/Warisan 1990/.test(isi2)&&/Syarat sebelum pembayaran.*Ukur ulang.*Persetujuan istri/.test(isi2),'laporan Uji Tuntas untuk Kawal');
 edit(3,'Disetujui',true);const nEv=Object.keys(m.events).length;edit(3,'Terkirim',true);
 ok(v(3,'Status')==='Kawal berjalan'&&Object.keys(m.events).length===nEv+3,'Kawal: 3 tahap masuk Calendar');
 edit(3,'Kawal: pajak',true);edit(3,'Kawal: akta PPAT',true);edit(3,'Kawal: balik nama',true);
 const isi3=m.teksHtml(m.laporanHtml(v(3,'Laporan PDF')));
-ok(v(3,'Status')==='Perlu diperiksa'&&v(3,'Jenis laporan')==='Akhir'&&/LAPORAN AKHIR/.test(isi3)&&!/(^|\n)- \|/.test(isi3.split('Kronologi pendampingan')[1].split('Dokumen yang diserahkan')[0]),'laporan akhir Kawal dengan tanggal tahap');
+ok(v(3,'Status')==='Perlu diperiksa'&&v(3,'Jenis laporan')==='Akhir'&&/Laporan Akhir/.test(isi3)&&!/(^|\n)- \|/.test(isi3.split('Kronologi pendampingan')[1].split('Dokumen yang diserahkan')[0]),'laporan akhir Kawal dengan tanggal tahap');
 edit(3,'Disetujui',true);ok(/laporan akhir/.test(decodeURIComponent(v(3,'Kirim WA'))),'pesan WA laporan akhir');
 edit(3,'Terkirim',true);ok(v(3,'Status')==='Selesai','Kawal selesai');
 // Aksi

@@ -62,8 +62,25 @@ function Body(arr){const b={_a:arr,setMarginTop(){return b},setMarginBottom(){re
  findText(pat){const key=pat.replace(/\\/g,'');const i=arr.findIndex(x=>x.includes(key));return i<0?null:{getElement(){return Para(arr,i)}}},
  getChildIndex(p){return p._i},insertParagraph(i,t){if(t==='')throw new Error('Cannot insert an empty text element.');arr.splice(i,0,t);return Para(arr,i)},
  insertImage(i,bl){arr.splice(i,0,'[IMG '+bl.img+']');return {getWidth(){return 4000},getHeight(){return 3000},setWidth(){},setHeight(){}}}};return b}
-const DocumentApp={ParagraphHeading:{HEADING1:1,HEADING2:2},ElementType:{TABLE:'TABLE'},
- create(n){const f=new File(n,'doc',null,[]);docs[f.id]=f.content;return {getId(){return f.id},getBody(){return Body(docs[f.id])},saveAndClose(){}}},
+
+// ---- Docs baru (laporan.gs): wadah berisi paragraf dan tabel ----
+const KOSONG=t=>{if(t==='')throw new Error('Cannot insert an empty text element.')};
+const px=o=>{const p=new Proxy(o,{get:(t,k)=>k in t?t[k]:(k==='then'||typeof k==='symbol'?undefined:()=>p)});return p};
+function Img(){return px({getWidth(){return 1600},getHeight(){return 1200}})}
+function PNode(t){KOSONG(t);const n={type:'p',text:t,img:0};n.el=px({setText(x){KOSONG(x);n.text=x;return n.el},getText(){return n.text},asParagraph(){return n.el},
+ appendInlineImage(){n.img++;return Img()},editAsText(){return px({})},removeFromParent(){n.removed=true}});return n}
+function Cont(){const c={items:[]};c.api=px({
+ appendParagraph(t){const n=PNode(t);c.items.push(n);return n.el},insertParagraph(i,t){const n=PNode(t);c.items.splice(i,0,n);return n.el},
+ appendTable(rows){const t={type:'t',cells:rows.map(r=>r.map(x=>{const k=Cont();k.api.appendParagraph(x);return k}))};c.items.push(t);
+  t.api=px({getCell(r,col){return t.cells[r][col].api}});return t.api},
+ getChild(i){return c.items[i].el},getNumChildren(){return c.items.length},getParagraphs(){if(!c.items.length)c.api.appendParagraph(' ');return c.items.filter(x=>x.type==='p').map(x=>x.el)}});
+ c.render=()=>c.items.filter(x=>!x.removed).map(x=>x.type==='p'?(x.img?'[IMG] ':'')+x.text:x.cells.map(r=>r.map(k=>k.render().split('\n').map(s=>s.trim()).filter(Boolean).join(' / ')).join(' | ')).join('\n')).join('\n');
+ return c}
+const docBaru={};
+const DocumentApp={ParagraphHeading:{HEADING1:1,HEADING2:2},ElementType:{TABLE:'TABLE'},Attribute:{FONT_FAMILY:'ff',FONT_SIZE:'fs',FOREGROUND_COLOR:'fc',BOLD:'b',ITALIC:'i'},
+ VerticalAlignment:{CENTER:'c'},HorizontalAlignment:{CENTER:'c',RIGHT:'r'},
+ create(n){if(!/^Templat/.test(n)){const f=new File(n,'doc',null,[]);const b=Cont(),k=Cont();docBaru[f.id]=()=>b.render();return {getId(){return f.id},getBody(){return b.api},addFooter(){return k.api},saveAndClose(){}}}
+ const f=new File(n,'doc',null,[]);docs[f.id]=f.content;return {getId(){return f.id},getBody(){return Body(docs[f.id])},saveAndClose(){}}},
  openById(id){return {getBody(){return Body(docs[id])},saveAndClose(){}}}};
 // ---- Calendar ----
 const events={};
@@ -94,6 +111,7 @@ const cache={};const CacheService={getScriptCache(){return {get(k){return cache[
 const MailApp={sendEmail(to,sub,body,opt){mails.push({to,sub,body,opt})}};
 const Logger={log(x){log.push(x)}};
 const sesi={aktif:'pemilik@x'};const Session={getActiveUser(){return {getEmail(){return sesi.aktif}}},getEffectiveUser(){return {getEmail(){return 'pemilik@x'}}}};
-function teksHtml(h){return String(h).replace(/<br>/g,'\n').replace(/<\/td>/g,' | ').replace(/<\/(tr|p|li|div|h3)>/g,'\n').replace(/<[^>]+>/g,'').replace(/&#9679;/g,'●').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')}
-function fotoHtml(h){return [...String(h).matchAll(/<div class="cap"><b>(F\d+)<\/b> ([^<]*)/g)].map(x=>x[1]+' '+x[2])}
-module.exports={teksHtml,fotoHtml,laporanHtml:url=>files[String(url).split('/').pop()].content,sesi,cache,File,src,ctx:{Utilities,SpreadsheetApp,DriveApp,DocumentApp,CalendarApp,FormApp,PropertiesService,LockService,ScriptApp,MailApp,Logger,Session,CacheService,console},resp,mails,log,triggers,events,files,docs,responses,get sheet(){return ssObj.getSheetByName('Kasus')},get fSurvei(){return fSurvei}};
+function teksHtml(h){return String(h);}
+function teksHtmlLama(h){return String(h).replace(/<br>/g,'\n').replace(/<\/td>/g,' | ').replace(/<\/(tr|p|li|div|h3)>/g,'\n').replace(/<[^>]+>/g,'').replace(/&#9679;/g,'●').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')}
+function fotoHtml(h){return [...String(h).matchAll(/\bF\d+ [^|\n\/]+/g)].map(x=>x[0].trim())}
+module.exports={teksHtml,fotoHtml,laporanHtml:url=>{const f=files[String(url).split('/').pop()];return docBaru[f.pdfOf]?docBaru[f.pdfOf]():''},sesi,cache,File,src,ctx:{Utilities,SpreadsheetApp,DriveApp,DocumentApp,CalendarApp,FormApp,PropertiesService,LockService,ScriptApp,MailApp,Logger,Session,CacheService,console},resp,mails,log,triggers,events,files,docs,responses,get sheet(){return ssObj.getSheetByName('Kasus')},get fSurvei(){return fSurvei}};

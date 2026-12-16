@@ -1,8 +1,8 @@
 /**
  * LAPORAN PDF – KAWAL TANAH
  *
- * Laporan dibuat dari HTML (bukan dari Google Docs) supaya tampilannya sama dengan
- * contoh laporan yang disepakati: kop ungu gelap berlogo K, nomor laporan, ringkasan,
+ * Laporan disusun sebagai Google Docs berwarna lalu diekspor ke PDF, supaya tampilannya sama
+ * dengan contoh laporan yang disepakati: kop ungu gelap berlogo K, nomor laporan, ringkasan,
  * kotak kesimpulan berwarna per paket, badge status, batasan tanggung jawab, tanda tangan.
  * Semua kalimat pertimbangan berasal dari pilihan baku (tanpa AI).
  */
@@ -63,303 +63,431 @@ function temuanUtama_(s, jenis) {
   return out;
 }
 
-// ------------------------------------------------------------------ HTML pembantu
-function esc_(x) {
-  return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-function br_(x) { return esc_(x).replace(/\n/g, '<br>'); }
-function badge_(st) { return '<span class="st ' + st[1] + '">&#9679; ' + esc_(st[0]) + '</span>'; }
-function h2_(n, t) {
-  return '<table class="h2"><tr><td class="n">' + n + '</td><td class="t">' + esc_(t) + '</td></tr></table>';
-}
-function tabel_html_(kepala, baris, lebar) {
-  var h = '<table class="tb"><tr>' + kepala.map(function (k, i) {
-    return '<th' + (lebar && lebar[i] ? ' style="width:' + lebar[i] + '"' : '') + '>' + esc_(k) + '</th>';
-  }).join('') + '</tr>';
-  baris.forEach(function (r) { h += '<tr>' + r.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; });
-  return h + '</table>';
-}
-function kv_(baris) {
-  return '<table class="tb kv">' + baris.map(function (r) {
-    return '<tr><td class="k">' + esc_(r[0]) + '</td><td>' + r[1] + '</td></tr>';
-  }).join('') + '</table>';
-}
-function verdict_(label, alasan, pilihan, aktif, aksen) {
-  var skala = pilihan.map(function (o) {
-    return '<td class="' + (o === aktif ? 'on' : 'off') + '">' + esc_(o.toUpperCase()) + '</td><td class="gap"></td>';
-  }).join('');
-  return '<table class="verdict" bgcolor="' + aksen + '" style="background:' + aksen + '"><tr>' +
-    '<td class="lab"><div class="kecil">KESIMPULAN</div><div class="besar">' + esc_(label.toUpperCase()) + '</div></td>' +
-    '<td class="txt">' + br_(alasan) + '</td></tr>' +
-    '<tr><td colspan="2" class="skala"><table><tr>' + skala + '</tr></table></td></tr></table>';
-}
-function ttd_(kiri, kanan) {
-  var sel = function (x) {
-    return '<td class="ttd"><div class="kecil2">' + esc_(x[0]) + '</div><div class="garis"></div><b>' + esc_(x[1]) + '</b><br><span class="kecil2">' + esc_(x[2]) + '</span></td>';
-  };
-  return '<table class="ttdt"><tr>' + sel(kiri) + '<td style="width:14%"></td>' + sel(kanan) + '</tr></table>';
+// ------------------------------------------------------------------ Google Docs pembantu
+// Konverter HTML -> PDF milik Google membuang semua warna latar, jadi laporan disusun
+// sebagai Google Docs (tabel berwarna, teks bersorot) lalu diekspor ke PDF.
+// Catatan: Google Docs menolak teks kosong, jadi setiap teks lewat t_().
+
+var HURUF = 'Archivo';
+var LEBAR_ISI = 515;  // lebar isi halaman A4 (pt) dengan margin kiri-kanan 40 pt
+var WARNA_ST = { ok: ['#137A35', '#E3F8E9'], warn: ['#8A5A00', '#FFF3D6'], bad: ['#B23A1F', '#FFE6DF'] };
+
+function t_(x) { x = String(x == null ? '' : x); return x.trim().length ? x : ' '; }
+
+function gaya_(el, o) {
+  o = o || {};
+  var a = {};
+  a[DocumentApp.Attribute.FONT_FAMILY] = HURUF;
+  a[DocumentApp.Attribute.FONT_SIZE] = o.ukuran || 9.5;
+  a[DocumentApp.Attribute.FOREGROUND_COLOR] = o.warna || '#1C1B33';
+  a[DocumentApp.Attribute.BOLD] = !!o.tebal;
+  a[DocumentApp.Attribute.ITALIC] = !!o.miring;
+  el.setAttributes(a);
+  if (el.setSpacingAfter) {
+    el.setSpacingBefore(o.sebelum || 0).setSpacingAfter(o.sesudah == null ? 3 : o.sesudah).setLineSpacing(o.baris || 1.15);
+    if (o.rata) el.setAlignment(o.rata);
+  }
+  return el;
 }
 
-/** Foto lapangan (folder kasus, bukan subfolder) sebagai data URI. kecil=true memakai thumbnail Drive. */
-function fotoLaporan_(folder, kecil) {
+/** Paragraf baru di wadah (body atau sel tabel). */
+function par_(wadah, teks, o) { return gaya_(wadah.appendParagraph(t_(teks)), o); }
+
+/** Paragraf pertama sel tabel. */
+function parSel_(sel) { return sel.getChild(0).asParagraph(); }
+
+/** Tabel tanpa garis (untuk tata letak). */
+function tabelPolos_(wadah, baris) {
+  var tb = wadah.appendTable(baris.map(function (r) { return r.map(t_); }));
+  tb.setBorderWidth(0);
+  return tb;
+}
+
+function padSel_(sel, a, b, k, ki) {
+  sel.setPaddingTop(a).setPaddingBottom(b).setPaddingLeft(ki == null ? k : ki).setPaddingRight(k);
+  return sel;
+}
+
+/** Tandai sebagian teks: [mulai, akhir] inklusif. */
+function sorot_(p, mulai, akhir, warnaTeks, warnaLatar, tebal) {
+  var tx = p.editAsText();
+  if (akhir < mulai) return;
+  if (warnaTeks) tx.setForegroundColor(mulai, akhir, warnaTeks);
+  if (warnaLatar) tx.setBackgroundColor(mulai, akhir, warnaLatar);
+  if (tebal) tx.setBold(mulai, akhir, true);
+}
+
+/** Isi sel dengan badge status, misalnya [Sedang, warn]. */
+function badgeSel_(sel, st) {
+  var p = parSel_(sel);
+  var teks = ' ● ' + st[0] + ' ';
+  p.setText(teks);
+  gaya_(p, { ukuran: 7.6, tebal: true, sesudah: 0 });
+  sorot_(p, 0, teks.length - 1, WARNA_ST[st[1]][0], WARNA_ST[st[1]][1], true);
+}
+
+function judulBagian_(body, n, teks, aksen) {
+  par_(body, ' ', { ukuran: 6, sesudah: 0 });
+  var tb = tabelPolos_(body, [[String(n), teks]]);
+  tb.setColumnWidth(0, 22);
+  var a = tb.getCell(0, 0), b = tb.getCell(0, 1);
+  a.setBackgroundColor(aksen).setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
+  padSel_(a, 3, 3, 4);
+  gaya_(parSel_(a), { ukuran: 8.5, tebal: true, warna: GELAP, rata: DocumentApp.HorizontalAlignment.CENTER, sesudah: 0 });
+  b.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
+  padSel_(b, 2, 2, 4, 9);
+  gaya_(parSel_(b), { ukuran: 13, tebal: true, warna: GELAP, sesudah: 0 });
+}
+
+function subjudul_(body, teks) { par_(body, teks, { ukuran: 10, tebal: true, warna: GELAP, sebelum: 8, sesudah: 4 }); }
+
+/**
+ * Tabel data. kepala: judul kolom; baris: isi (string, atau {badge:[label,kls]}, atau {kecil:teks});
+ * lebar: lebar kolom (pt), kosong = otomatis.
+ */
+function tabelData_(body, kepala, baris, lebar) {
+  var isi = [kepala].concat(baris.map(function (r) { return r.map(function (x) { return x && x.badge ? ' ' : x && x.kecil != null ? x.kecil : x; }); }));
+  var tb = body.appendTable(isi.map(function (r) { return r.map(t_); }));
+  tb.setBorderColor('#E4E2F0').setBorderWidth(0.75);
+  (lebar || []).forEach(function (w, i) { if (w) tb.setColumnWidth(i, w); });
+  for (var c = 0; c < kepala.length; c++) {
+    var h = tb.getCell(0, c);
+    h.setBackgroundColor('#F4F3FB'); padSel_(h, 5, 5, 7);
+    var ph = parSel_(h); ph.setText(t_(String(kepala[c]).toUpperCase()));
+    gaya_(ph, { ukuran: 6.9, tebal: true, warna: '#6B6890', sesudah: 0 });
+  }
+  baris.forEach(function (r, i) {
+    r.forEach(function (x, c) {
+      var sel = tb.getCell(i + 1, c);
+      padSel_(sel, 5, 5, 7);
+      if (x && x.badge) { badgeSel_(sel, x.badge); return; }
+      gaya_(parSel_(sel), x && x.kecil != null ? { ukuran: 7.8, warna: '#6B6890', sesudah: 0 } : { ukuran: 8.7, sesudah: 0, tebal: !!(x && x.tebal) });
+    });
+  });
+  return tb;
+}
+
+/** Tabel kunci-nilai (dua kolom). */
+function tabelKv_(body, baris) {
+  var tb = body.appendTable(baris.map(function (r) { return [t_(r[0]), t_(r[1])]; }));
+  tb.setBorderColor('#E4E2F0').setBorderWidth(0.75).setColumnWidth(0, 160);
+  baris.forEach(function (r, i) {
+    padSel_(tb.getCell(i, 0), 5, 5, 7); padSel_(tb.getCell(i, 1), 5, 5, 7);
+    gaya_(parSel_(tb.getCell(i, 0)), { ukuran: 8.7, tebal: true, warna: '#6B6890', sesudah: 0 });
+    gaya_(parSel_(tb.getCell(i, 1)), { ukuran: 8.7, sesudah: 0 });
+  });
+}
+
+/** Kotak berlatar (catatan, batasan tanggung jawab, syarat). */
+function kotak_(body, judul, isi, latar, garis, kecil) {
+  var tb = body.appendTable([[t_(judul || isi[0] || ' ')]]);
+  tb.setBorderColor(garis || '#E4E2F0').setBorderWidth(0.75);
+  var sel = tb.getCell(0, 0).setBackgroundColor(latar || '#F7F6FC');
+  padSel_(sel, 9, 9, 12);
+  var p0 = parSel_(sel);
+  gaya_(p0, { ukuran: kecil ? 7.8 : 9.5, tebal: !!judul, warna: kecil ? '#4A4868' : '#1C1B33', sesudah: 3 });
+  (judul ? isi : isi.slice(1)).forEach(function (x) { par_(sel, x, { ukuran: kecil ? 7.8 : 9.5, warna: kecil ? '#4A4868' : '#1C1B33', sesudah: 3 }); });
+  return sel;
+}
+
+function daftarBernomor_(wadah, item) {
+  item.forEach(function (x, i) { par_(wadah, (i + 1) + '.  ' + x, { sesudah: 3 }).setIndentStart(14).setIndentFirstLine(0); });
+}
+
+function kotakKesimpulan_(body, label, alasan, pilihan, aktif, aksen) {
+  var tb = tabelPolos_(body, [['KESIMPULAN', alasan]]);
+  tb.setColumnWidth(0, 165);
+  var a = tb.getCell(0, 0), b = tb.getCell(0, 1);
+  a.setBackgroundColor(aksen); b.setBackgroundColor(aksen);
+  a.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER); b.setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
+  padSel_(a, 14, 12, 8, 16); padSel_(b, 14, 12, 16, 4);
+  gaya_(parSel_(a), { ukuran: 6.6, tebal: true, warna: '#3A3956', sesudah: 2 });
+  par_(a, String(label).toUpperCase(), { ukuran: 17, tebal: true, warna: GELAP, sesudah: 8, baris: 1 });
+  var teks = pilihan.map(function (o) { return ' ' + o.toUpperCase() + ' '; }).join('  ');
+  var p = par_(a, teks, { ukuran: 6.8, tebal: true, warna: '#5E5C78', sesudah: 0 });
+  var pos = 0;
+  pilihan.forEach(function (o) {
+    var seg = ' ' + o.toUpperCase() + ' ';
+    if (o === aktif) sorot_(p, pos, pos + seg.length - 1, '#FFFFFF', GELAP, true);
+    pos += seg.length + 2;
+  });
+  gaya_(parSel_(b), { ukuran: 9.6, warna: '#14132B', sesudah: 0, baris: 1.3 });
+}
+
+function tandaTangan_(body, kiri, kanan) {
+  par_(body, ' ', { sesudah: 6 });
+  var tb = tabelPolos_(body, [[kiri[0], ' ', kanan[0]]]);
+  tb.setColumnWidth(1, 60);
+  [[0, kiri], [2, kanan]].forEach(function (x) {
+    var sel = tb.getCell(0, x[0]);
+    padSel_(sel, 0, 0, 0);
+    gaya_(parSel_(sel), { ukuran: 7.8, warna: '#6B6890', sesudah: 34 });
+    par_(sel, '_______________________________', { ukuran: 8.8, warna: '#1C1B33', sesudah: 2 });
+    par_(sel, x[1][1], { ukuran: 8.8, tebal: true, sesudah: 0 });
+    par_(sel, x[1][2], { ukuran: 7.8, warna: '#6B6890', sesudah: 0 });
+  });
+}
+
+/** Foto lapangan (folder kasus, bukan subfolder), urut nama, paling banyak 8. */
+function fotoLaporan_(folder) {
   var foto = [], it = folder.getFiles();
   while (it.hasNext()) { var f = it.next(); if (/^image\//.test(f.getMimeType())) foto.push(f); }
   foto.sort(function (a, b) { return a.getName().localeCompare(b.getName(), 'id', { numeric: true }); });
   return foto.slice(0, 8).map(function (f) {
-    var blob = kecil ? f.getThumbnail() : f.getBlob();
     var m = f.getName().replace(/\.[^.]+$/, '').match(/^(F\d+)\s*(.*)$/);
-    return {
-      src: 'data:' + (blob.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes()),
-      kode: m ? m[1] : '', ket: m ? m[2] : f.getName()
-    };
+    return { berkas: f, kode: m ? m[1] : '', ket: m ? m[2] : f.getName() };
   });
 }
 
-function galeri_(foto) {
-  if (!foto.length) return '<p class="kecil2">Foto belum diunggah ke folder kasus.</p>';
-  var h = '<table class="foto">';
+function galeri_(body, foto) {
+  if (!foto.length) { par_(body, 'Foto belum diunggah ke folder kasus.', { ukuran: 7.8, warna: '#6B6890' }); return; }
+  var baris = [];
   for (var i = 0; i < foto.length; i += 4) {
-    h += '<tr>';
-    for (var j = i; j < i + 4; j++) {
-      var f = foto[j];
-      h += f ? '<td><img src="' + f.src + '" width="150"><div class="cap"><b>' + esc_(f.kode) + '</b> ' + esc_(f.ket) + '</div></td>' : '<td style="border:0"></td>';
-    }
-    h += '</tr>';
+    baris.push([0, 1, 2, 3].map(function (j) { var f = foto[i + j]; return f ? f.kode + ' ' + f.ket : ' '; }));
   }
-  return h + '</table>';
+  var tb = body.appendTable(baris.map(function (r) { return r.map(t_); }));
+  tb.setBorderColor('#E4E2F0').setBorderWidth(0.75);
+  foto.forEach(function (f, k) {
+    var sel = tb.getCell(Math.floor(k / 4), k % 4);
+    padSel_(sel, 3, 4, 3);
+    var cap = parSel_(sel);
+    gaya_(cap, { ukuran: 7.2, sesudah: 0 });
+    if (f.kode) sorot_(cap, 0, f.kode.length - 1, null, null, true);
+    try {
+      var p = sel.insertParagraph(0, ' ');
+      gaya_(p, { ukuran: 2, sesudah: 2 });
+      var img = p.appendInlineImage(f.berkas.getBlob());
+      var w = img.getWidth(), h = img.getHeight(), lebar = 116;
+      img.setWidth(lebar); img.setHeight(Math.round(h * lebar / w));
+    } catch (e) { /* foto rusak: keterangan saja */ }
+  });
 }
 
-// ------------------------------------------------------------------ CSS (hanya fitur yang didukung konverter PDF Google)
-function cssLaporan_(aksen) {
-  return 'body{font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.5;color:#1C1B33;margin:0}' +
-    '.hero{width:100%;border-collapse:collapse;background:' + GELAP + ';color:#fff}' +
-    '.hero td{padding:0;vertical-align:top}.hero .pad{padding:22px 26px 22px 26px}' +
-    '.nm{font-weight:bold;font-size:13pt;letter-spacing:1px;color:#fff}.sub{font-size:6.5pt;letter-spacing:3px;color:#9C9AB8}' +
-    '.pill{background:' + aksen + ';color:' + GELAP + ';font-size:7.5pt;font-weight:bold;padding:5px 12px;letter-spacing:1px}' +
-    '.judul{font-size:24pt;line-height:1.1;font-weight:bold;color:#fff;margin-top:26px}.judul i{font-weight:normal}' +
-    '.lead{font-size:10pt;color:#C9C7DE;margin-top:8px}' +
-    '.chips{border-collapse:separate;border-spacing:6px 0;margin:16px 0 0 -6px}.chips td{background:#23213F;border:1px solid #3A3860;padding:6px 10px;font-size:7pt;color:#A9A7C6}' +
-    '.chips b{display:block;color:#fff;font-size:8.5pt}' +
-    '.kontak{font-size:7.2pt;color:#8E8CAB;margin-top:14px}' +
-    '.h2{border-collapse:collapse;margin:24px 0 8px 0}.h2 td{vertical-align:middle}.h2 .n{background:' + aksen + ';color:' + GELAP + ';font-weight:bold;font-size:8.5pt;width:22px;height:20px;text-align:center}' +
-    '.h2 .t{font-size:13pt;font-weight:bold;color:' + GELAP + ';padding-left:9px}' +
-    'h3{font-size:10pt;font-weight:bold;margin:14px 0 6px 0;color:' + GELAP + '}p{margin:5px 0}' +
-    '.tb{width:100%;border-collapse:collapse;margin:6px 0;font-size:8.7pt;border:1px solid #E4E2F0}' +
-    '.tb th{text-align:left;font-size:6.9pt;letter-spacing:1px;text-transform:uppercase;color:#6B6890;background:#F4F3FB;font-weight:bold;padding:6px 8px;border-bottom:1px solid #E4E2F0}' +
-    '.tb td{border-bottom:1px solid #EEEDF6;padding:6px 8px;vertical-align:top}' +
-    '.kv .k{width:34%;color:#6B6890;font-weight:bold}' +
-    '.verdict{width:100%;border-collapse:collapse;margin-top:14px}.verdict td{vertical-align:middle}' +
-    '.verdict .lab{width:30%;padding:16px 16px 10px 18px;color:' + GELAP + '}.verdict .kecil{font-size:6.6pt;font-weight:bold;letter-spacing:2px;color:#3A3956}' +
-    '.verdict .besar{font-size:17pt;font-weight:bold;line-height:1.05;margin-top:4px}' +
-    '.verdict .txt{padding:14px 18px 10px 0;font-size:9.4pt;color:#14132B}' +
-    '.verdict .skala{padding:0 18px 14px 18px}.verdict .skala table{border-collapse:collapse}' +
-    '.verdict .on{background:' + GELAP + ';color:#fff;font-size:6.8pt;font-weight:bold;padding:4px 10px;letter-spacing:1px}' +
-    '.verdict .off{border:1px solid #6E6C88;color:#4E4C68;font-size:6.8pt;font-weight:bold;padding:3px 9px;letter-spacing:1px}.verdict .gap{width:6px}' +
-    '.st{font-size:7.4pt;font-weight:bold;padding:2px 7px;white-space:nowrap}' +
-    '.ok{color:#137A35;background:#E3F8E9}.warn{color:#8A5A00;background:#FFF3D6}.bad{color:#B23A1F;background:#FFE6DF}' +
-    '.foto{width:100%;border-collapse:separate;border-spacing:6px;margin:4px -6px}.foto td{width:25%;vertical-align:top;border:1px solid #E4E2F0;padding:0}' +
-    '.foto img{width:100%;display:block}.cap{font-size:7.2pt;padding:4px 6px;line-height:1.3}' +
-    '.box{border:1px solid #E4E2F0;background:#F7F6FC;padding:12px 15px;margin:8px 0}.box.red{background:#FFF3EE;border-color:#FFD6C8}' +
-    'ol,ul{margin:5px 0 5px 18px;padding:0}li{margin:4px 0}.legal li{font-size:8.5pt}' +
-    '.ttdt{width:100%;border-collapse:collapse;margin-top:24px;font-size:8.8pt}.ttd{width:43%;vertical-align:top}.garis{border-bottom:1px solid #1C1B33;height:60px;margin:4px 0}' +
-    '.kecil2{font-size:7.8pt;color:#6B6890}.disc{font-size:7.6pt;color:#4A4868;line-height:1.5}' +
-    '.kaki{margin-top:18px;border-top:1px solid #E2E0F0;padding-top:6px;font-size:7pt;color:#8A8AA0}';
-}
-
-function kop_(o) {
-  var chips = o.chips.map(function (c) { return '<td>' + esc_(c[0]) + '<b>' + esc_(c[1]) + '</b></td>'; }).join('');
-  return '<table class="hero" bgcolor="' + GELAP + '"><tr><td class="pad">' +
-    '<table style="width:100%;border-collapse:collapse"><tr>' +
-    '<td style="width:44px;vertical-align:middle"><img src="data:image/png;base64,' + LOGO_K_PNG + '" width="36" height="41"></td>' +
-    '<td style="vertical-align:middle;padding-left:8px"><div class="nm">' + esc_(NAMA_USAHA.toUpperCase()) + '</div><div class="sub">PENDAMPING PEMBELI TANAH · HUMBAHAS</div></td>' +
-    '<td style="text-align:right;vertical-align:middle"><span class="pill">' + esc_(o.pill) + '</span></td></tr></table>' +
-    '<div class="judul">' + o.judul + '</div><div class="lead">' + esc_(o.lead) + '</div>' +
-    '<table class="chips"><tr>' + chips + '</tr></table>' +
-    '<div class="kontak">Kabupaten Humbang Hasundutan  ·  WA ' + esc_(o.wa) + '</div>' +
-    '</td></tr></table>';
-}
-
-function dokumenHtml_(o, isi) {
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc_(o.namaFile) + '</title><style>' + cssLaporan_(o.aksen) + '</style></head><body>' +
-    kop_(o) + isi +
-    '<div class="kaki">' + esc_(NAMA_USAHA) + ' · ' + esc_(o.jenisDok) + ' · ' + esc_(o.noLap) + '<br>Rahasia. Hanya untuk klien yang namanya tercantum.</div>' +
-    '</body></html>';
+function kop_(body, o) {
+  var hero = tabelPolos_(body, [[' ']]);
+  var sel = hero.getCell(0, 0).setBackgroundColor(GELAP);
+  padSel_(sel, 18, 16, 20);
+  // Baris logo + nama usaha + label paket
+  var p0 = parSel_(sel);
+  var atas = sel.appendTable([[' ', NAMA_USAHA.toUpperCase(), o.pill]]);
+  atas.setBorderWidth(0).setColumnWidth(0, 34).setColumnWidth(2, 150);
+  for (var c = 0; c < 3; c++) {
+    atas.getCell(0, c).setBackgroundColor(GELAP).setVerticalAlignment(DocumentApp.VerticalAlignment.CENTER);
+    padSel_(atas.getCell(0, c), 0, 0, 0);
+  }
+  var pl = parSel_(atas.getCell(0, 0)); gaya_(pl, { sesudah: 0 });
+  try { pl.appendInlineImage(Utilities.newBlob(Utilities.base64Decode(LOGO_K_PNG), 'image/png', 'logo.png')).setWidth(30).setHeight(34); } catch (e) {}
+  gaya_(parSel_(atas.getCell(0, 1)), { ukuran: 13, tebal: true, warna: '#FFFFFF', sesudah: 0, baris: 1 });
+  par_(atas.getCell(0, 1), 'PENDAMPING PEMBELI TANAH  ·  HUMBAHAS', { ukuran: 6.3, warna: '#9C9AB8', sesudah: 0 });
+  var pp = parSel_(atas.getCell(0, 2));
+  pp.setText(' ' + o.pill + ' ');
+  gaya_(pp, { ukuran: 7.2, tebal: true, warna: GELAP, rata: DocumentApp.HorizontalAlignment.RIGHT, sesudah: 0 });
+  sorot_(pp, 0, o.pill.length + 1, GELAP, o.aksen, true);
+  // Judul
+  var pj = par_(sel, o.judul1 + (o.judul2 ? ' ' + o.judul2 : ''), { ukuran: 24, tebal: true, warna: '#FFFFFF', sebelum: 22, sesudah: 0, baris: 1 });
+  pj.editAsText().setItalic(0, o.judul1.length - 1, true).setBold(0, o.judul1.length - 1, false);
+  par_(sel, o.judul3, { ukuran: 24, tebal: true, warna: '#FFFFFF', sesudah: 6, baris: 1 });
+  par_(sel, o.lead, { ukuran: 10, warna: '#C9C7DE', sesudah: 12 });
+  // Chip data laporan
+  var chip = sel.appendTable([o.chips.map(function (x) { return t_(x[0]); })]);
+  chip.setBorderColor(GELAP).setBorderWidth(3);
+  o.chips.forEach(function (x, i) {
+    var cs = chip.getCell(0, i).setBackgroundColor('#23213F');
+    padSel_(cs, 5, 5, 7);
+    gaya_(parSel_(cs), { ukuran: 6.8, warna: '#A9A7C6', sesudah: 1 });
+    par_(cs, x[1], { ukuran: 8.4, tebal: true, warna: '#FFFFFF', sesudah: 0 });
+  });
+  par_(sel, 'Kabupaten Humbang Hasundutan  ·  WA ' + o.wa, { ukuran: 7.2, warna: '#8E8CAB', sebelum: 10, sesudah: 0 });
+  // Paragraf kosong pertama di sel dibuang bila bisa
+  try { if (sel.getNumChildren() > 1) p0.removeFromParent(); } catch (e) {}
 }
 
 // ------------------------------------------------------------------ Isi laporan
 /**
- * d: { jenis, nomor, klien, penjual, desa, kecamatan, luas, harga, surat, s (isian survei), pemeriksa, wa, foto, tglLaporan }
- * Mengembalikan HTML lengkap.
+ * d: { jenis, nomor, namaFile, s (isian survei), klien, penjual, desa, kecamatan, luas, harga, surat, pemeriksa, wa, tglLaporan, foto }
+ * Menyusun laporan di body Google Docs.
  */
-function htmlLaporan_(d) {
+function susunLaporan_(body, d) {
   var s = d.s || {}, jenis = d.jenis, aksen = AKSEN[jenis];
   var noLap = d.nomor + '/' + KODE_LAP[jenis];
   var objek = 'Tanah' + (d.luas && d.luas !== '-' ? ' ±' + d.luas + ' m²' : '') + ', Desa ' + (d.desa || '-') + ', Kec. ' + (d.kecamatan || '-') + ', Kab. Humbang Hasundutan';
   var tglSurvei = s['Tanggal survei'] ? formatTanggalForm_(s['Tanggal survei']) : '-';
   var paketNama = { CEK: 'Cek Cepat', UJI: 'Uji Tuntas Lengkap', KAWAL: 'Kawal Sampai Balik Nama' }[jenis];
-  var ttdPemeriksa = ttd_(['Diperiksa oleh', d.pemeriksa, NAMA_USAHA], ['Disetujui oleh', 'Direktur', NAMA_USAHA]);
-  var isi = '';
+  var chips = [['No. laporan', noLap], ['Tanggal', d.tglLaporan], ['Klien', d.klien], ['Paket', paketNama], ['Pemeriksaan', tglSurvei]];
+  var n = 0;
+  var bagian = function (t) { judulBagian_(body, ++n, t, aksen); };
 
   if (jenis === 'KAWAL') {
-    var langkah = [
-      [tglSurvei, 'Pemeriksaan lapangan dan uji tuntas; kesimpulan: ' + (s['Kesimpulan Uji Tuntas'] || s['Kesimpulan Cek Cepat'] || '-'), 'Laporan ' + d.nomor],
-      [s.TGL_AJB || '-', 'Akta jual beli ditandatangani di hadapan PPAT', 'Salinan akta jual beli'],
-      [s.TGL_PAJAK || '-', 'BPHTB dibayar pembeli dan PPh dibayar penjual', 'SSPD BPHTB, bukti setor PPh'],
-      [s.TGL_BALIK_NAMA || '-', 'Pendaftaran peralihan hak (balik nama) di kantor pertanahan selesai', 'Sertipikat atas nama pembeli']
-    ];
-    isi += h2_(1, 'Ringkasan eksekutif') +
-      verdict_('Selesai', 'Pendampingan pembelian ' + objek + ' telah selesai sampai pendaftaran peralihan hak atas nama ' + d.klien + '. Dokumen asli diserahkan kepada pembeli dengan berita acara di bawah.', ['Berjalan', 'Tertunda', 'Selesai'], 'Selesai', aksen) +
-      h2_(2, 'Ringkasan transaksi') +
-      kv_([['Pembeli (klien)', esc_(d.klien)], ['Penjual', esc_(d.penjual)], ['Objek', esc_(objek)], ['Alas hak awal', esc_(d.surat)], ['Harga', esc_(d.harga)]]) +
-      h2_(3, 'Kronologi pendampingan') +
-      tabel_html_(['Tanggal', 'Kegiatan', 'Bukti'], langkah.map(function (l) { return [esc_(l[0]), esc_(l[1]), '<span class="kecil2">' + esc_(l[2]) + '</span>']; }), ['18%', '', '30%']) +
-      h2_(4, 'Dokumen yang diserahkan') +
-      tabel_html_(['No', 'Dokumen', 'Bentuk', 'Diterima'], [
-        ['1', 'Sertipikat atas nama pembeli', 'Asli', ''],
-        ['2', 'Salinan akta jual beli', 'Salinan resmi PPAT', ''],
-        ['3', 'SSPD BPHTB tervalidasi dan bukti setor PPh penjual', 'Asli dan salinan', ''],
-        ['4', 'Laporan pemeriksaan ' + esc_(d.nomor) + ' beserta foto patok', 'Cetak dan PDF', '']
-      ], ['6%', '', '24%', '14%']) +
-      h2_(5, 'Tindak lanjut oleh pemilik baru') +
-      '<ol><li>Ajukan perubahan nama wajib pajak PBB ke Bapenda Kabupaten Humbang Hasundutan agar SPPT berikutnya terbit atas nama Anda.</li>' +
-      '<li>Simpan sertipikat asli di tempat aman dan simpan salinan digitalnya.</li>' +
-      '<li>Pelihara patok batas; pemegang hak wajib memelihara tanda batas tanahnya.</li></ol>' +
-      h2_(6, 'Dasar hukum') +
-      '<ol class="legal"><li>Peraturan Pemerintah Nomor 24 Tahun 1997 tentang Pendaftaran Tanah, Pasal 17, 37, dan 40.</li>' +
-      '<li>Undang-Undang Nomor 1 Tahun 2022 tentang Hubungan Keuangan antara Pemerintah Pusat dan Pemerintahan Daerah (BPHTB).</li>' +
-      '<li>Peraturan Pemerintah Nomor 34 Tahun 2016 tentang PPh atas Penghasilan dari Pengalihan Hak atas Tanah dan/atau Bangunan.</li></ol>' +
-      '<div class="box"><p class="disc"><b>Batasan tanggung jawab.</b> Pendampingan mencakup tahap-tahap pada Bagian 3. Lamanya proses di kantor pertanahan dan PPAT di luar kendali kami. Laporan ini bukan pendapat hukum advokat.</p></div>' +
-      '<h3>Berita acara serah terima</h3><p>Pada tanggal ______________, dokumen pada Bagian 4 telah diserahkan oleh ' + esc_(NAMA_USAHA) + ' dan diterima dalam keadaan lengkap oleh pembeli.</p>' +
-      ttd_(['Yang menyerahkan', 'Direktur', NAMA_USAHA], ['Yang menerima', d.klien, 'Pembeli']);
-    return dokumenHtml_({ aksen: aksen, pill: 'PATOK 03 · KAWAL', judul: '<i>Laporan Akhir</i><br>Kawal Sampai Balik Nama',
-      lead: 'Kronologi dan serah terima dokumen pendampingan pembelian ' + objek + '.', wa: d.wa, noLap: noLap,
-      jenisDok: 'LAPORAN AKHIR PENDAMPINGAN', namaFile: d.namaFile,
-      chips: [['No. laporan', noLap], ['Tanggal', d.tglLaporan], ['Klien', d.klien], ['Paket', paketNama], ['Pemeriksaan', tglSurvei]] }, isi);
+    kop_(body, { aksen: aksen, pill: 'PATOK 03 · KAWAL', judul1: 'Laporan Akhir', judul2: '', judul3: 'Kawal Sampai Balik Nama',
+      lead: 'Kronologi dan serah terima dokumen pendampingan pembelian ' + objek + '.', wa: d.wa, chips: chips });
+    bagian('Ringkasan eksekutif');
+    kotakKesimpulan_(body, 'Selesai', 'Pendampingan pembelian ' + objek + ' telah selesai sampai pendaftaran peralihan hak atas nama ' + d.klien +
+      '. Dokumen asli diserahkan kepada pembeli dengan berita acara di bawah.', ['Berjalan', 'Tertunda', 'Selesai'], 'Selesai', aksen);
+    bagian('Ringkasan transaksi');
+    tabelKv_(body, [['Pembeli (klien)', d.klien], ['Penjual', d.penjual], ['Objek', objek], ['Alas hak awal', d.surat], ['Harga', d.harga]]);
+    bagian('Kronologi pendampingan');
+    tabelData_(body, ['Tanggal', 'Kegiatan', 'Bukti'], [
+      [tglSurvei, 'Pemeriksaan lapangan dan uji tuntas; kesimpulan: ' + (s['Kesimpulan Uji Tuntas'] || s['Kesimpulan Cek Cepat'] || '-'), { kecil: 'Laporan ' + d.nomor }],
+      [s.TGL_AJB || '-', 'Akta jual beli ditandatangani di hadapan PPAT', { kecil: 'Salinan akta jual beli' }],
+      [s.TGL_PAJAK || '-', 'BPHTB dibayar pembeli dan PPh dibayar penjual', { kecil: 'SSPD BPHTB, bukti setor PPh' }],
+      [s.TGL_BALIK_NAMA || '-', 'Pendaftaran peralihan hak (balik nama) di kantor pertanahan selesai', { kecil: 'Sertipikat atas nama pembeli' }]
+    ], [95, 0, 140]);
+    bagian('Dokumen yang diserahkan');
+    tabelData_(body, ['No', 'Dokumen', 'Bentuk', 'Diterima'], [
+      ['1', 'Sertipikat atas nama pembeli', 'Asli', ' '],
+      ['2', 'Salinan akta jual beli', 'Salinan resmi PPAT', ' '],
+      ['3', 'SSPD BPHTB tervalidasi dan bukti setor PPh penjual', 'Asli dan salinan', ' '],
+      ['4', 'Laporan pemeriksaan ' + d.nomor + ' beserta foto patok', 'Cetak dan PDF', ' ']
+    ], [30, 0, 120, 70]);
+    bagian('Tindak lanjut oleh pemilik baru');
+    daftarBernomor_(body, ['Ajukan perubahan nama wajib pajak PBB ke Bapenda Kabupaten Humbang Hasundutan agar SPPT berikutnya terbit atas nama Anda.',
+      'Simpan sertipikat asli di tempat aman dan simpan salinan digitalnya.', 'Pelihara patok batas; pemegang hak wajib memelihara tanda batas tanahnya.']);
+    bagian('Dasar hukum');
+    daftarBernomor_(body, ['Peraturan Pemerintah Nomor 24 Tahun 1997 tentang Pendaftaran Tanah, Pasal 17, 37, dan 40.',
+      'Undang-Undang Nomor 1 Tahun 2022 tentang Hubungan Keuangan antara Pemerintah Pusat dan Pemerintahan Daerah (BPHTB).',
+      'Peraturan Pemerintah Nomor 34 Tahun 2016 tentang PPh atas Penghasilan dari Pengalihan Hak atas Tanah dan/atau Bangunan.']);
+    par_(body, ' ', { sesudah: 4 });
+    kotak_(body, '', ['Batasan tanggung jawab. Pendampingan mencakup tahap-tahap pada Bagian 3. Lamanya proses di kantor pertanahan dan PPAT di luar kendali kami. Laporan ini bukan pendapat hukum advokat.'], '#F4F3FB', '#E4E2F0', true);
+    subjudul_(body, 'Berita acara serah terima');
+    par_(body, 'Pada tanggal ______________, dokumen pada Bagian 4 telah diserahkan oleh ' + NAMA_USAHA + ' dan diterima dalam keadaan lengkap oleh pembeli.');
+    tandaTangan_(body, ['Yang menyerahkan', 'Direktur', NAMA_USAHA], ['Yang menerima', d.klien, 'Pembeli']);
+    return { noLap: noLap, jenisDok: 'LAPORAN AKHIR PENDAMPINGAN' };
   }
 
   var cek = jenis === 'CEK';
   var k = cek ? s['Kesimpulan Cek Cepat'] : s['Kesimpulan Uji Tuntas'];
   var alasan = cek ? s['Alasan kesimpulan (Cek Cepat)'] : s['Alasan kesimpulan (Uji Tuntas)'];
   var catatan = cek ? s['Catatan pemeriksa (Cek Cepat)'] : s['Catatan pemeriksa (Uji Tuntas)'];
+
+  kop_(body, { aksen: aksen, pill: cek ? 'PATOK 01 · CEK CEPAT' : 'PATOK 02 · UJI TUNTAS',
+    judul1: cek ? 'Catatan' : 'Laporan', judul2: cek ? 'Cek Cepat' : 'Uji Tuntas', judul3: 'Tanah di Desa ' + (d.desa || '-'),
+    lead: cek ? 'Pemeriksaan awal kondisi tanah, patok, kelengkapan surat, dan PBB sebelum transaksi.'
+      : 'Pemeriksaan menyeluruh atas fisik, batas, surat, riwayat, tanah adat, dan kawasan hutan sebelum transaksi.',
+    wa: d.wa, chips: chips });
+
+  // Ringkasan
+  bagian('Ringkasan eksekutif');
+  kotakKesimpulan_(body, k || '-', alasan || '-', cek ? PILIHAN['Kesimpulan Cek Cepat'] : PILIHAN['Kesimpulan Uji Tuntas'], k, aksen);
+  subjudul_(body, 'Temuan utama');
   var temuan = temuanUtama_(s, jenis);
-  var n = 0;
+  if (temuan.length) tabelData_(body, ['No', 'Temuan', 'Tingkat risiko'], temuan.map(function (t, i) { return [String(i + 1), t[0], { badge: t[1] }]; }), [30, 0, 95]);
+  else par_(body, 'Tidak ditemukan tanda bahaya utama pada hal-hal yang diperiksa.');
 
-  // 1. Ringkasan
-  isi += h2_(++n, 'Ringkasan eksekutif') +
-    verdict_(k || '-', alasan || '-', cek ? PILIHAN['Kesimpulan Cek Cepat'] : PILIHAN['Kesimpulan Uji Tuntas'], k, aksen) +
-    '<h3>Temuan utama</h3>' +
-    (temuan.length ? tabel_html_(['No', 'Temuan', 'Tingkat risiko'], temuan.map(function (t, i) { return [String(i + 1), esc_(t[0]), badge_(t[1])]; }), ['7%', '', '20%'])
-      : '<p>Tidak ditemukan tanda bahaya utama pada hal-hal yang diperiksa.</p>');
-
-  // 2. Ruang lingkup
-  var lingkup = cek ? [
+  // Ruang lingkup
+  bagian('Ruang lingkup dan metode');
+  tabelData_(body, ['Termasuk dalam ' + (cek ? 'Cek Cepat' : 'Uji Tuntas'), 'Tidak termasuk'], cek ? [
     ['Kunjungan ke lokasi tanah satu kali', 'Penelusuran riwayat tanah dan ahli waris'],
     ['Pemeriksaan keberadaan dan posisi patok', 'Pemeriksaan tanah adat, kawasan hutan, dan tata ruang'],
     ['Pemeriksaan kelengkapan surat yang diperlihatkan', 'Penelusuran perkara di pengadilan'],
     ['Pemeriksaan SPPT dan tunggakan PBB', 'Pengukuran resmi bidang tanah'],
-    ['Catatan risiko (pertimbangan hukum sederhana)', '']
+    ['Catatan risiko (pertimbangan hukum sederhana)', ' ']
   ] : [
     ['Kunjungan lapangan, patok, dan titik GPS setiap sudut', 'Pengukuran resmi bidang tanah'],
     ['Pengakuan batas oleh pemilik tanah yang berbatasan', 'Pendapat hukum advokat'],
     ['Kelengkapan surat dan PBB', 'Hal yang tidak diungkapkan para pihak'],
-    ['Riwayat tanah, ahli waris, dan keterangan kepala desa', ''],
-    ['Tanah adat atau marga dan kawasan hutan', '']
-  ];
-  isi += h2_(++n, 'Ruang lingkup dan metode') +
-    tabel_html_(['Termasuk dalam ' + (cek ? 'Cek Cepat' : 'Uji Tuntas'), 'Tidak termasuk'], lingkup.map(function (r) { return [esc_(r[0]), esc_(r[1])]; }), ['50%', '']) +
-    '<p>Pemeriksaan dilakukan pada ' + esc_(tglSurvei) + ' dengan mendatangi lokasi' + (s['Hadir saat survei'] ? ' bersama ' + esc_(s['Hadir saat survei']) : '') +
-    ', mengambil foto setiap sudut, dan mencocokkan surat yang diperlihatkan.</p>';
+    ['Riwayat tanah, ahli waris, dan keterangan kepala desa', ' '],
+    ['Tanah adat atau marga dan kawasan hutan', ' ']
+  ], [257, 0]);
+  par_(body, 'Pemeriksaan dilakukan pada ' + tglSurvei + ' dengan mendatangi lokasi' + (s['Hadir saat survei'] ? ' bersama ' + s['Hadir saat survei'] : '') +
+    ', mengambil foto setiap sudut, dan mencocokkan surat yang diperlihatkan.', { sebelum: 4 });
 
-  // 3. Data
-  isi += h2_(++n, 'Data permohonan dan objek') +
-    kv_([['Pembeli (klien)', esc_(d.klien)], ['Penjual', esc_(d.penjual)], ['Objek', esc_(objek)],
-      ['Surat menurut penjual', esc_(d.surat)], ['Harga yang ditawarkan', esc_(d.harga)]]);
+  // Data
+  bagian('Data permohonan dan objek');
+  tabelKv_(body, [['Pembeli (klien)', d.klien], ['Penjual', d.penjual], ['Objek', objek], ['Surat menurut penjual', d.surat], ['Harga yang ditawarkan', d.harga]]);
 
-  // 4. Tanah dan patok
+  // Tanah dan patok
+  bagian('Hasil pemeriksaan tanah dan patok');
+  galeri_(body, d.foto || []);
+  if (d.foto && d.foto.length) par_(body, 'Gambar 1. Foto lapangan, ' + tglSurvei + '. Foto diberi cap waktu dan titik GPS oleh aplikasi.', { ukuran: 7.6, warna: '#6B6890', sebelum: 3, sesudah: 6 });
   var titik = s['Titik patok'] || [];
-  isi += h2_(++n, 'Hasil pemeriksaan tanah dan patok') + galeri_(d.foto || []) +
-    (d.foto && d.foto.length ? '<p class="kecil2">Gambar 1. Foto lapangan, ' + esc_(tglSurvei) + '. Foto diberi cap waktu dan titik GPS oleh aplikasi.</p>' : '');
   if (titik.length) {
-    isi += tabel_html_(['Patok', 'Keberadaan', 'Titik GPS', 'Catatan'], titik.map(function (t) {
+    tabelData_(body, ['Patok', 'Keberadaan', 'Titik GPS', 'Catatan'], titik.map(function (t) {
       var stt = t.status === 'Ada' ? ['Ada', 'ok'] : /tidak/i.test(t.status || '') ? [t.status, 'bad'] : [t.status || 'Belum dicek', 'warn'];
       var g = typeof t.lat === 'number' ? t.lat.toFixed(6) + ', ' + t.lng.toFixed(6) + (t.akurasi ? ' (±' + Math.round(t.akurasi) + ' m)' : '') : 'tanpa GPS';
-      return [esc_(t.sudut), badge_(stt), '<span class="kecil2">' + esc_(g) + '</span>', esc_(t.catatan || '')];
-    }), ['16%', '16%', '30%', '']);
+      return [t.sudut, { badge: stt }, { kecil: g }, t.catatan || ' '];
+    }), [80, 80, 150, 0]);
     var luas = luasGps_(titik);
-    if (luas) isi += '<p class="kecil2">Perkiraan luas dari titik GPS: sekitar ' + angka_(luas) + ' m²' + (d.luas && d.luas !== '-' ? ' (menurut penjual ' + esc_(d.luas) + ' m²)' : '') +
-      '. Ini perkiraan kasar dari GPS ponsel, bukan hasil ukur resmi.</p>';
+    if (luas) par_(body, 'Perkiraan luas dari titik GPS: sekitar ' + angka_(luas) + ' m²' + (d.luas && d.luas !== '-' ? ' (menurut penjual ' + d.luas + ' m²)' : '') +
+      '. Ini perkiraan kasar dari GPS ponsel, bukan hasil ukur resmi.', { ukuran: 7.8, warna: '#6B6890', sebelum: 3, sesudah: 6 });
   }
-  isi += tabel_html_(['Hal yang diperiksa', 'Hasil', 'Keterangan'],
-    ['Patok batas', 'Batas dibanding keterangan penjual', 'Pengakuan tetangga batas', 'Penguasaan tanah sekarang'].map(function (j) {
-      return [esc_(j), badge_(statusJawaban_(j, s[j])), esc_(s[j] || '-')];
-    }), ['32%', '18%', '']);
+  tabelData_(body, ['Hal yang diperiksa', 'Hasil', 'Keterangan'], ['Patok batas', 'Batas dibanding keterangan penjual', 'Pengakuan tetangga batas', 'Penguasaan tanah sekarang'].map(function (j) {
+    return [j, { badge: statusJawaban_(j, s[j]) }, s[j] || '-'];
+  }), [165, 95, 0]);
 
-  // 5. Surat dan PBB
-  isi += h2_(++n, 'Hasil pemeriksaan kelengkapan surat dan PBB') +
-    tabel_html_(['Dokumen', 'Status', 'Catatan'], [
-      ['Surat tanah', badge_(statusJawaban_('Kondisi surat tanah', s['Kondisi surat tanah'])), esc_(s['Kondisi surat tanah'] || '-')],
-      ['SPPT dan bukti bayar PBB', badge_(statusJawaban_('PBB', s['PBB'])), esc_(s['PBB'] || '-')]
-    ], ['32%', '18%', '']);
+  // Surat dan PBB
+  bagian('Hasil pemeriksaan kelengkapan surat dan PBB');
+  tabelData_(body, ['Dokumen', 'Status', 'Catatan'], [
+    ['Surat tanah', { badge: statusJawaban_('Kondisi surat tanah', s['Kondisi surat tanah']) }, s['Kondisi surat tanah'] || '-'],
+    ['SPPT dan bukti bayar PBB', { badge: statusJawaban_('PBB', s['PBB']) }, s['PBB'] || '-']
+  ], [165, 95, 0]);
 
-  // 6. Riwayat (Uji Tuntas)
+  // Riwayat (Uji Tuntas)
   if (!cek) {
-    isi += h2_(++n, 'Riwayat dan status tanah') +
-      (s['Riwayat tanah'] ? '<p>' + br_(s['Riwayat tanah']) + '</p>' : '') +
-      tabel_html_(['Aspek', 'Hasil', 'Keterangan'], ['Keterangan kepala desa', 'Kawasan hutan', 'Tanah adat atau marga', 'Ahli waris dan suami/istri penjual'].map(function (j) {
-        return [esc_(j), badge_(statusJawaban_(j, s[j])), esc_(s[j] || '-')];
-      }), ['32%', '18%', '']);
+    bagian('Riwayat dan status tanah');
+    if (s['Riwayat tanah']) par_(body, s['Riwayat tanah'], { sesudah: 6 });
+    tabelData_(body, ['Aspek', 'Hasil', 'Keterangan'], ['Keterangan kepala desa', 'Kawasan hutan', 'Tanah adat atau marga', 'Ahli waris dan suami/istri penjual'].map(function (j) {
+      return [j, { badge: statusJawaban_(j, s[j]) }, s[j] || '-'];
+    }), [165, 95, 0]);
   }
 
-  // Catatan risiko (pertimbangan baku)
+  // Catatan risiko
   var dipilih = [].concat(s['Pertimbangan hukum sederhana'] || []).filter(String);
   var risiko = dipilih.filter(function (x) { return x !== NASIHAT_BAYAR; });
-  isi += h2_(++n, 'Catatan risiko (pertimbangan hukum sederhana)');
+  bagian('Catatan risiko (pertimbangan hukum sederhana)');
   if (risiko.length) {
-    isi += tabel_html_(['No', 'Temuan', 'Pertimbangan', 'Dasar hukum', 'Tingkat'], risiko.map(function (x, i) {
+    tabelData_(body, ['No', 'Temuan', 'Pertimbangan', 'Dasar hukum', 'Tingkat'], risiko.map(function (x, i) {
       var r = RISIKO_BAKU[x] || [x, x, '–', 'Sedang'];
-      var kls = r[3] === 'Tinggi' ? 'bad' : r[3] === 'Aman' ? 'ok' : 'warn';
-      return [String(i + 1), esc_(r[0]), esc_(r[1]), '<span class="kecil2">' + esc_(r[2]) + '</span>', badge_([r[3], kls])];
-    }), ['5%', '20%', '', '18%', '11%']);
+      return [String(i + 1), r[0], r[1], { kecil: r[2] }, { badge: [r[3], r[3] === 'Tinggi' ? 'bad' : r[3] === 'Aman' ? 'ok' : 'warn'] }];
+    }), [24, 95, 0, 95, 62]);
   } else {
-    isi += '<p>Tidak ada catatan risiko khusus dari hal-hal yang diperiksa.</p>';
+    par_(body, 'Tidak ada catatan risiko khusus dari hal-hal yang diperiksa.');
   }
 
   // Rekomendasi
+  bagian('Rekomendasi');
   var syarat = String(s['Syarat sebelum membeli'] || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
-  isi += h2_(++n, 'Rekomendasi');
   if (!cek && syarat.length) {
-    isi += '<div class="box red"><b>Syarat sebelum pembayaran</b><ol>' + syarat.map(function (x) { return '<li>' + esc_(x) + '</li>'; }).join('') + '</ol></div>';
+    kotak_(body, 'Syarat sebelum pembayaran', syarat.map(function (x, i) { return (i + 1) + '.  ' + x; }), '#FFF3EE', '#FFD6C8');
+    par_(body, ' ', { sesudah: 2 });
   }
   var saran = [saran_(k)];
   if (dipilih.indexOf(NASIHAT_BAYAR) >= 0) saran.unshift('Jangan membayar uang muka sebelum hal-hal pada catatan risiko diselesaikan.');
-  isi += '<ol>' + saran.map(function (x) { return '<li>' + esc_(x) + '</li>'; }).join('') + '</ol>';
-  if (catatan) isi += '<div class="box"><b>Catatan pemeriksa</b><p>' + br_(catatan) + '</p></div>';
+  daftarBernomor_(body, saran);
+  if (catatan) { par_(body, ' ', { sesudah: 2 }); kotak_(body, 'Catatan pemeriksa', [catatan]); }
 
   // Batasan dan tanda tangan
-  isi += '<div class="box"><p class="disc"><b>Batasan tanggung jawab.</b> ' + (cek
+  par_(body, ' ', { sesudah: 4 });
+  kotak_(body, '', ['Batasan tanggung jawab. ' + (cek
     ? 'Catatan ini didasarkan pada pemeriksaan lapangan dan dokumen yang diperlihatkan pada tanggal pemeriksaan. Catatan ini bukan hasil pengukuran, bukan pendapat hukum advokat, dan tidak mencakup hal yang tidak diungkapkan para pihak. Tanah adat, kawasan hutan, dan perkara di pengadilan tidak diperiksa dalam paket ini.'
-    : 'Laporan ini didasarkan pada pemeriksaan lapangan, dokumen yang diperlihatkan, dan keterangan para pihak pada tanggal pemeriksaan. Titik koordinat diambil dengan GPS ponsel dan bukan hasil pengukuran resmi. Laporan ini bukan pendapat hukum advokat dan tidak menjamin hal yang tidak diungkapkan para pihak.') +
-    '</p></div>' + ttdPemeriksa;
-
-  return dokumenHtml_({ aksen: aksen, pill: cek ? 'PATOK 01 · CEK CEPAT' : 'PATOK 02 · UJI TUNTAS',
-    judul: (cek ? '<i>Catatan</i> Cek Cepat' : '<i>Laporan</i> Uji Tuntas') + '<br>Tanah di Desa ' + esc_(d.desa || '-'),
-    lead: cek ? 'Pemeriksaan awal kondisi tanah, patok, kelengkapan surat, dan PBB sebelum transaksi.'
-      : 'Pemeriksaan menyeluruh atas fisik, batas, surat, riwayat, tanah adat, dan kawasan hutan sebelum transaksi.',
-    wa: d.wa, noLap: noLap, namaFile: d.namaFile, jenisDok: cek ? 'CATATAN CEK CEPAT' : 'LAPORAN UJI TUNTAS',
-    chips: [['No. laporan', noLap], ['Tanggal', d.tglLaporan], ['Klien', d.klien], ['Paket', paketNama], ['Pemeriksaan', tglSurvei]] }, isi);
+    : 'Laporan ini didasarkan pada pemeriksaan lapangan, dokumen yang diperlihatkan, dan keterangan para pihak pada tanggal pemeriksaan. Titik koordinat diambil dengan GPS ponsel dan bukan hasil pengukuran resmi. Laporan ini bukan pendapat hukum advokat dan tidak menjamin hal yang tidak diungkapkan para pihak.')],
+    '#F4F3FB', '#E4E2F0', true);
+  tandaTangan_(body, ['Diperiksa oleh', d.pemeriksa, NAMA_USAHA], ['Disetujui oleh', 'Direktur', NAMA_USAHA]);
+  return { noLap: noLap, jenisDok: cek ? 'CATATAN CEK CEPAT' : 'LAPORAN UJI TUNTAS' };
 }
 
-/** HTML -> PDF dengan konverter bawaan Google. Bila foto terlalu besar, ulangi dengan thumbnail. */
-function pdfDariHtml_(d, folder) {
-  var blob;
+/** Susun laporan di Google Docs sementara, ekspor ke PDF, lalu buang Docs-nya. Mengembalikan blob PDF. */
+function pdfLaporan_(d, folder) {
+  d.foto = fotoLaporan_(folder);
+  var doc = DocumentApp.create(d.namaFile);
+  var berkasDoc = DriveApp.getFileById(doc.getId());
   try {
-    d.foto = fotoLaporan_(folder, false);
-    blob = Utilities.newBlob(htmlLaporan_(d), 'text/html', d.namaFile + '.html').getAs('application/pdf');
-  } catch (e) {
-    d.foto = fotoLaporan_(folder, true);
-    blob = Utilities.newBlob(htmlLaporan_(d), 'text/html', d.namaFile + '.html').getAs('application/pdf');
+    berkasDoc.moveTo(folder);
+    var body = doc.getBody();
+    body.setPageWidth(595.28).setPageHeight(841.89).setMarginTop(34).setMarginBottom(34).setMarginLeft(40).setMarginRight(40);
+    var awal = body.getParagraphs()[0];
+    var info = susunLaporan_(body, d);
+    try { awal.removeFromParent(); } catch (e) { /* paragraf terakhir tidak bisa dibuang */ }
+    try {
+      var kaki = doc.addFooter();
+      var pk = kaki.getParagraphs().length ? kaki.getParagraphs()[0] : kaki.appendParagraph(' ');
+      pk.setText(NAMA_USAHA + '  ·  ' + info.jenisDok + '  ·  ' + info.noLap + '        Rahasia. Hanya untuk klien yang namanya tercantum.');
+      gaya_(pk, { ukuran: 7, warna: '#8A8AA0', sesudah: 0 });
+    } catch (e) {}
+    doc.saveAndClose();
+    return berkasDoc.getAs('application/pdf').setName(d.namaFile + '.pdf');
+  } finally {
+    berkasDoc.setTrashed(true);
   }
-  return blob.setName(d.namaFile + '.pdf');
 }
 
 /** Untuk editor: buat ulang PDF kasus terbaru yang sudah punya laporan (misalnya sesudah tampilan laporan diubah). */

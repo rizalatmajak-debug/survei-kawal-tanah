@@ -6,7 +6,7 @@
  *   1. Agen Intake      : form klien masuk -> nomor kasus, folder Drive, ringkasan, dokumen kurang
  *   2. Agen Jadwal      : jadwal survei otomatis di Google Calendar, bisa digeser mitra
  *   3. Agen Olah Data   : form Hasil Survei masuk -> rapikan, periksa isian yang bertentangan
- *   4. Agen Penyusun    : laporan PDF sesuai paket (dibuat dari HTML di laporan.gs) + pesan WA
+ *   4. Agen Penyusun    : laporan PDF sesuai paket (disusun di laporan.gs) + pesan WA
  *
  * CARA PASANG: lihat panduan-pasang-orkestrator.md. Ringkasnya:
  *   - Isi bagian PENGATURAN AWAL di bawah, simpan.
@@ -518,7 +518,7 @@ function periksaIsian_(s, paket) {
 // ================================ AGEN 4: PENYUSUN ================================
 
 /** jenis: 'CEK' | 'UJI' | 'KAWAL'. s = jawaban survei (objek). Mengembalikan {pdf, doc, berkas}.
- *  PDF dibuat dari HTML (lihat laporan.gs) agar tampilannya sama dengan contoh laporan yang disepakati. */
+ *  PDF disusun di laporan.gs agar tampilannya sama dengan contoh laporan yang disepakati. */
 function agenPenyusun_(baris, s, jenis) {
   var sh = sheetKasus_(), c = kolom_(sh);
   var r = sh.getRange(baris, 1, 1, sh.getLastColumn()).getValues()[0];
@@ -536,7 +536,7 @@ function agenPenyusun_(baris, s, jenis) {
     surat: r[c['Surat tanah']] || '-', pemeriksa: conf['Nama pemeriksa'] || NAMA_PEMERIKSA, wa: conf['Nomor WA usaha'] || NOMOR_WA_USAHA,
     tglLaporan: tanggalId_(new Date())
   };
-  var berkasPdf = pdfDariHtml_(d, folder);
+  var berkasPdf = pdfLaporan_(d, folder);
 
   // Hapus PDF lama dengan nama sama, lalu simpan PDF baru
   var lama = folder.getFilesByName(namaFile + '.pdf');
@@ -550,27 +550,6 @@ function agenPenyusun_(baris, s, jenis) {
 }
 
 function angkaRibuan_(x) { return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-
-function sisipkanFoto_(body, folder) {
-  var tanda = body.findText('\\{\\{FOTO\\}\\}');
-  if (!tanda) return;
-  var par = tanda.getElement().getParent().asParagraph();
-  var idx = body.getChildIndex(par);
-  var foto = [], it = folder.getFiles();
-  while (it.hasNext()) { var f = it.next(); if (/^image\//.test(f.getMimeType())) foto.push(f); }
-  foto.sort(function (a, b) { return a.getName().localeCompare(b.getName(), 'id', { numeric: true }); });
-  foto = foto.slice(0, 8);
-  par.setText(foto.length ? 'Foto diambil petugas di lokasi pada hari survei.' : 'Foto belum diunggah ke folder kasus.');
-  foto.forEach(function (f, i) {
-    // Jangan menyisipkan paragraf kosong (Google Docs menolaknya); sisipkan gambar langsung.
-    try {
-      var img = body.insertImage(idx + 1 + i * 2, f.getBlob());
-      var w = img.getWidth(), h = img.getHeight(), lebar = 420;
-      if (w > lebar) { img.setWidth(lebar); img.setHeight(Math.round(h * lebar / w)); }
-    } catch (e) { body.insertParagraph(idx + 1 + i * 2, '(Foto ' + f.getName() + ' tidak bisa disisipkan; terlalu besar)'); }
-    body.insertParagraph(idx + 2 + i * 2, 'Foto ' + (i + 1) + ': ' + f.getName().replace(/\.[^.]+$/, '')).setItalic(true).setFontSize(9);
-  });
-}
 
 function saran_(k) {
   return ({
