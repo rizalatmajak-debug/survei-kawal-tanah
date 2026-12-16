@@ -361,3 +361,17 @@ function pdfDariHtml_(d, folder) {
   }
   return blob.setName(d.namaFile + '.pdf');
 }
+
+/** Untuk editor: buat ulang PDF kasus terbaru yang sudah punya laporan (misalnya sesudah tampilan laporan diubah). */
+function buatUlangPdfTerbaru() {
+  hanyaDariEditor_();
+  var sh = sheetKasus_(), c = kolom_(sh), v = sh.getDataRange().getValues();
+  for (var i = v.length - 1; i >= 1; i--) {
+    if (v[i][c['Laporan PDF']]) {
+      aksiBuatUlangPdf_(i + 1);
+      Logger.log('PDF dibuat ulang untuk ' + v[i][c['Nomor kasus']] + ': ' + sh.getRange(i + 1, c['Laporan PDF'] + 1).getValue());
+      return;
+    }
+  }
+  Logger.log('Belum ada kasus yang punya laporan.');
+}
